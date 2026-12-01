@@ -1,16 +1,23 @@
-// メダル鋳造メーカー メインアプリケーション制御・熱力学シミュレーション・コレクション管理
-import { METALS, getMetalById, getMedalWeightGrams } from './metals.js';
+// メダル鋳造メーカー メインアプリケーション制御・タングステン＆合金合成・熱力学シミュレーション
+import {
+  METALS,
+  ALLOY_PRESETS,
+  buildMaterialFromRecipe,
+  getMedalWeightGrams,
+} from './metals.js';
 import { audio } from './audio.js';
 import { FoundryStage } from './furnaceCanvas.js';
 
 const STORAGE_KEY = 'medal_casting_collection_v1';
-const MAX_TEMP = 1950;
 const AMBIENT_TEMP = 25;
+const MAX_ALLOY_METALS = 4;
 
 // アプリ全体のリアクティブ状態
 const state = {
   stage: 'select', // 'select' | 'furnace' | 'pour' | 'cool' | 'inspect'
-  metal: getMetalById('silver'),
+  selectMode: 'pure', // 'pure' | 'alloy'
+  recipe: [{ id: 'silver', ratio: 100 }],
+  metal: buildMaterialFromRecipe([{ id: 'silver', ratio: 100 }]),
   ingotsCharged: false,
 
   // 溶鉱炉・温度パラメータ
@@ -49,6 +56,10 @@ const state = {
 let collection = [];
 let toastTimer = null;
 
+function getMaxTemp() {
+  return state.metal.maxFurnaceTemp || 1950;
+}
+
 // DOM参照
 const el = {
   canvas: document.getElementById('foundry-canvas'),
@@ -69,6 +80,7 @@ const el = {
   pyroMeltLabel: document.getElementById('pyro-melt-label'),
   pyroFill: document.getElementById('pyro-fill'),
   pyroNeedle: document.getElementById('pyro-needle'),
+  pyroScale: document.getElementById('pyro-scale'),
 
   // 各ステップパネル
   panels: {
@@ -80,10 +92,20 @@ const el = {
   },
 
   // Step 1
+  btnModePure: document.getElementById('btn-mode-pure'),
+  btnModeAlloy: document.getElementById('btn-mode-alloy'),
+  selectDesc: document.getElementById('select-desc'),
   metalGrid: document.getElementById('metal-grid'),
+  alloyPanel: document.getElementById('alloy-panel'),
+  alloyPresetRow: document.getElementById('alloy-preset-row'),
+  recipeList: document.getElementById('recipe-list'),
+  btnEqualRatio: document.getElementById('btn-equal-ratio'),
   detailName: document.getElementById('detail-name'),
   detailDiff: document.getElementById('detail-diff'),
+  detailFormula: document.getElementById('detail-formula'),
+  detailPlasma: document.getElementById('detail-plasma'),
   detailDesc: document.getElementById('detail-desc'),
+  specMpLabel: document.getElementById('spec-mp-label'),
   specMp: document.getElementById('spec-mp'),
   specOpt: document.getElementById('spec-opt'),
   specDensity: document.getElementById('spec-density'),
@@ -92,6 +114,7 @@ const el = {
 
   // Step 2
   tiWarning: document.getElementById('titanium-warning'),
+  shieldWarningText: document.getElementById('shield-warning-text'),
   burnerSlider: document.getElementById('burner-slider'),
   burnerValue: document.getElementById('burner-value'),
   presetBtns: document.querySelectorAll('.btn-preset'),
@@ -151,15 +174,15 @@ function showToast(msg, durationMs = 2600) {
   }, durationMs);
 }
 
-// ==================== 金属選定UI構築 ====================
+// ==================== 金属選定・合金配合UI ====================
 function buildMetalGrid() {
   el.metalGrid.innerHTML = '';
   METALS.forEach((m) => {
     const btn = document.createElement('button');
-    btn.className = `metal-card${m.id === state.metal.id ? ' selected' : ''}`;
+    btn.className = 'metal-card';
     btn.dataset.metalId = m.id;
     btn.innerHTML = `
-      <div class="ingot-badge" style="background: linear-gradient(135deg, #ffffff 0%, ${m.badgeColor} 55%, #64748b 100%);">
+      <div class="ingot-badge" style="background: linear-gradient(135deg, #ffffff 0%, ${m.badgeColor} 55%, #475569 100%);">
         <small>${m.atomicNumber}</small>
         ${m.symbol}
       </div>
@@ -167,53 +190,245 @@ function buildMetalGrid() {
         <strong>${m.name}</strong>
         <span>融点 ${m.meltingPoint}°C</span>
       </div>
+      <span class="card-check"></span>
     `;
     btn.addEventListener('click', () => {
       audio.playSwitchClick();
-      selectMetal(m.id);
+      onMetalCardClick(m.id);
     });
     el.metalGrid.appendChild(btn);
   });
 }
 
-function selectMetal(metalId) {
-  state.metal = getMetalById(metalId);
-  document.querySelectorAll('.metal-card').forEach((c) => {
-    c.classList.toggle('selected', c.dataset.metalId === metalId);
+function buildAlloyPresets() {
+  el.alloyPresetRow.innerHTML = '';
+  ALLOY_PRESETS.forEach((preset) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'preset-chip';
+    btn.title = preset.formula;
+    btn.textContent = preset.label;
+    btn.addEventListener('click', () => {
+      audio.playSwitchClick();
+      state.selectMode = 'alloy';
+      state.recipe = preset.recipe.map((r) => ({ ...r }));
+      syncSelectModeUI();
+      syncMaterialFromRecipe();
+      showToast(`⚗️ ${preset.label}（${preset.formula}）の配合をセットしました`);
+    });
+    el.alloyPresetRow.appendChild(btn);
+  });
+}
+
+function onMetalCardClick(metalId) {
+  if (state.selectMode === 'pure') {
+    state.recipe = [{ id: metalId, ratio: 100 }];
+    syncMaterialFromRecipe();
+    return;
+  }
+
+  // 合金モード: トグル追加・削除（最大4種）
+  const idx = state.recipe.findIndex((r) => r.id === metalId);
+  if (idx >= 0) {
+    if (state.recipe.length <= 1) {
+      showToast('最低1種類の金属を選択してください');
+      return;
+    }
+    state.recipe.splice(idx, 1);
+    normalizeRecipePercentages();
+  } else {
+    if (state.recipe.length >= MAX_ALLOY_METALS) {
+      showToast(`合金の配合は最大${MAX_ALLOY_METALS}種類までです`);
+      return;
+    }
+    // 新規追加時は25%程度を割り当てて再正規化
+    const newShare = Math.round(100 / (state.recipe.length + 1));
+    const scale = (100 - newShare) / 100;
+    state.recipe = state.recipe.map((r) => ({ id: r.id, ratio: Math.max(5, Math.round(r.ratio * scale)) }));
+    state.recipe.push({ id: metalId, ratio: newShare });
+    normalizeRecipePercentages();
+  }
+  syncMaterialFromRecipe();
+}
+
+function normalizeRecipePercentages() {
+  const sum = state.recipe.reduce((s, r) => s + r.ratio, 0) || 1;
+  state.recipe.forEach((r) => {
+    r.ratio = Math.max(1, Math.round((r.ratio / sum) * 100));
+  });
+  const diff = 100 - state.recipe.reduce((s, r) => s + r.ratio, 0);
+  if (state.recipe.length > 0 && diff !== 0) {
+    state.recipe[0].ratio = Math.max(1, state.recipe[0].ratio + diff);
+  }
+}
+
+function setSelectMode(mode) {
+  if (state.selectMode === mode) return;
+  state.selectMode = mode;
+
+  if (mode === 'pure') {
+    const primary = state.recipe[0]?.id || 'silver';
+    state.recipe = [{ id: primary, ratio: 100 }];
+  } else if (state.recipe.length < 2) {
+    // 合金モードへ切替時、現在選択中の金属と相性の良いパートナーを自動追加
+    const primary = state.recipe[0]?.id || 'copper';
+    const pairMap = {
+      copper: ['zinc', 30],
+      zinc: ['copper', 70],
+      gold: ['copper', 25],
+      silver: ['copper', 8],
+      iron: ['tungsten', 20],
+      tungsten: ['iron', 75],
+      titanium: ['aluminum', 40],
+      aluminum: ['titanium', 60],
+    };
+    const [partnerId, partnerPct] = pairMap[primary] || ['copper', 30];
+    state.recipe = [
+      { id: primary, ratio: 100 - partnerPct },
+      { id: partnerId, ratio: partnerPct },
+    ];
+  }
+
+  syncSelectModeUI();
+  syncMaterialFromRecipe();
+}
+
+function syncSelectModeUI() {
+  const isAlloy = state.selectMode === 'alloy';
+  el.btnModePure.classList.toggle('active', !isAlloy);
+  el.btnModeAlloy.classList.toggle('active', isAlloy);
+  el.alloyPanel.classList.toggle('hidden', !isAlloy);
+  el.selectDesc.textContent = isAlloy
+    ? '複数の金属（2〜4種）をクリックで追加し、配合比率スライダーで自由に合金メダルを調合できます。'
+    : '8種類の金属から選び、溶鉱炉の坩堝へ投入します。タングステン（3422°C）選択時はプラズマアーク超高温炉が自動稼働します。';
+}
+
+function renderRecipeList() {
+  if (state.selectMode !== 'alloy') return;
+  el.recipeList.innerHTML = '';
+
+  state.recipe.forEach((entry, idx) => {
+    const m = METALS.find((x) => x.id === entry.id) || METALS[0];
+    const row = document.createElement('div');
+    row.className = 'recipe-row';
+    row.innerHTML = `
+      <div class="recipe-metal" title="${m.name}">
+        <span class="recipe-dot" style="background:${m.badgeColor}"></span>
+        <span>${m.name}</span>
+      </div>
+      <input type="range" class="recipe-slider" min="5" max="95" value="${entry.ratio}" />
+      <span class="recipe-pct">${entry.ratio}%</span>
+      <button type="button" class="recipe-remove" title="配合から除外" ${state.recipe.length <= 1 ? 'disabled' : ''}>×</button>
+    `;
+
+    const slider = row.querySelector('.recipe-slider');
+    slider.addEventListener('input', (e) => {
+      const val = Number(e.target.value);
+      if (state.recipe.length === 1) {
+        entry.ratio = 100;
+      } else {
+        const others = state.recipe.filter((_, i) => i !== idx);
+        const otherSum = others.reduce((s, o) => s + o.ratio, 0) || 1;
+        const remain = Math.max(others.length * 5, 100 - val);
+        entry.ratio = 100 - remain;
+        others.forEach((o) => {
+          o.ratio = Math.max(5, Math.round((o.ratio / otherSum) * remain));
+        });
+        normalizeRecipePercentages();
+      }
+      syncMaterialFromRecipe(true); // スライダー操作中はフォーカスを保ったまま数値更新
+    });
+
+    const btnDel = row.querySelector('.recipe-remove');
+    btnDel.addEventListener('click', () => {
+      if (state.recipe.length <= 1) return;
+      audio.playSwitchClick();
+      state.recipe.splice(idx, 1);
+      normalizeRecipePercentages();
+      syncMaterialFromRecipe();
+    });
+
+    el.recipeList.appendChild(row);
+  });
+}
+
+function syncMaterialFromRecipe(skipRebuildSliders = false) {
+  state.metal = buildMaterialFromRecipe(state.recipe);
+  const m = state.metal;
+
+  // カードの選択状態と配合%表示を更新
+  const ratioMap = Object.fromEntries(state.recipe.map((r) => [r.id, r.ratio]));
+  document.querySelectorAll('.metal-card').forEach((card) => {
+    const id = card.dataset.metalId;
+    const active = id in ratioMap;
+    card.classList.toggle('selected', active);
+    const badge = card.querySelector('.card-check');
+    if (badge) {
+      badge.textContent = active ? (state.selectMode === 'alloy' ? `${ratioMap[id]}%` : '✓') : '';
+    }
   });
 
-  const m = state.metal;
+  if (skipRebuildSliders) {
+    // 既存スライダーの数値のみ同期（ドラッグ途切れ防止）
+    const rows = el.recipeList.querySelectorAll('.recipe-row');
+    state.recipe.forEach((r, i) => {
+      if (!rows[i]) return;
+      const sl = rows[i].querySelector('.recipe-slider');
+      const pc = rows[i].querySelector('.recipe-pct');
+      if (sl && document.activeElement !== sl) sl.value = String(r.ratio);
+      if (pc) pc.textContent = `${r.ratio}%`;
+    });
+  } else {
+    renderRecipeList();
+  }
+
+  // 詳細スペックボックス更新
   el.detailName.innerHTML = `${m.name} <small>${m.en} (${m.symbol})</small>`;
   el.detailDiff.textContent = `難易度：${m.difficulty}`;
+  el.detailFormula.classList.toggle('hidden', !m.isAlloy);
+  el.detailFormula.textContent = m.formulaText;
+  el.detailPlasma.classList.toggle('hidden', !m.isUltraHighTemp);
   el.detailDesc.textContent = m.description;
+  el.specMpLabel.textContent = m.isAlloy ? '完全融解点（液相線）' : '融点';
   el.specMp.textContent = `${m.meltingPoint}°C`;
   el.specOpt.textContent = `${m.optimalMin}–${m.optimalMax}°C`;
   el.specDensity.textContent = `${m.density.toFixed(2)} g/cm³`;
   el.specWeight.textContent = `${getMedalWeightGrams(m).toFixed(1)} g`;
+
+  el.btnCharge.textContent = m.isAlloy
+    ? `🔥 ${m.components.length}種の金属を坩堝に投入して合金鋳造へ`
+    : `🔥 ${m.name}インゴットを坩堝に投入して溶鉱炉へ`;
 
   updatePyrometerZones();
 }
 
 function updatePyrometerZones() {
   const m = state.metal;
-  const toPct = (t) => Math.max(0, Math.min(100, ((t - AMBIENT_TEMP) / (MAX_TEMP - AMBIENT_TEMP)) * 100));
+  const maxT = getMaxTemp();
+  const toPct = (t) => Math.max(0, Math.min(100, ((t - AMBIENT_TEMP) / (maxT - AMBIENT_TEMP)) * 100));
 
   el.teleDot.style.background = m.badgeColor;
-  el.teleName.textContent = `${m.name} (${m.symbol})`;
-  el.teleHint.textContent = `融点 ${m.meltingPoint}°C / 適温 ${m.optimalMin}–${m.optimalMax}°C`;
+  el.teleName.textContent = m.isAlloy ? `${m.name} (${m.formulaText})` : `${m.name} (${m.symbol})`;
+  el.teleHint.textContent = `${m.isAlloy ? '液相線' : '融点'} ${m.meltingPoint}°C / 適温 ${m.optimalMin}–${m.optimalMax}°C`;
 
   const mpPct = toPct(m.meltingPoint);
   el.pyroMeltMarker.style.left = `${mpPct}%`;
   el.pyroMeltLabel.textContent = `融点 ${m.meltingPoint}°C`;
 
   const optLeft = toPct(m.optimalMin);
-  const optWidth = toPct(m.optimalMax) - optLeft;
+  const optWidth = Math.max(2, toPct(m.optimalMax) - optLeft);
   el.pyroOptimal.style.left = `${optLeft}%`;
   el.pyroOptimal.style.width = `${optWidth}%`;
 
   const overLeft = toPct(m.overheatTemp);
   el.pyroOverheat.style.left = `${overLeft}%`;
-  el.pyroOverheat.style.width = `${100 - overLeft}%`;
+  el.pyroOverheat.style.width = `${Math.max(2, 100 - overLeft)}%`;
+
+  // 温度目盛りを炉レンジ（1950°C vs 3900°C）に合わせて切替
+  const ticks = maxT > 2500
+    ? ['25°C', '1000°C', '2000°C', '3000°C', '3900°C']
+    : ['25°C', '500°C', '1000°C', '1500°C', '1950°C'];
+  el.pyroScale.innerHTML = ticks.map((t) => `<span>${t}</span>`).join('');
 }
 
 // ==================== ステージ遷移 ====================
@@ -237,6 +452,12 @@ function setStage(nextStage) {
 
   if (nextStage === 'furnace') {
     el.tiWarning.classList.toggle('hidden', !state.metal.requiresShield);
+    if (state.metal.requiresShield) {
+      const hasW = state.metal.components?.some((c) => c.id === 'tungsten');
+      const hasTi = state.metal.components?.some((c) => c.id === 'titanium');
+      const names = [hasTi ? 'チタン' : '', hasW ? 'タングステン' : ''].filter(Boolean).join('・');
+      el.shieldWarningText.textContent = `${names}を含むため高温酸化リスクがあります。下の「Ar不活性ガスシールド」をONにして融解してください。`;
+    }
     el.btnToPour.disabled = state.meltProgress < 1;
   } else if (nextStage === 'pour') {
     audio.updateFurnaceLoop(false, 0, state.tempC);
@@ -263,8 +484,8 @@ function setStage(nextStage) {
   } else if (nextStage === 'inspect') {
     audio.stopLoops();
     stage.resetDemold();
-    el.btnFinishAntiqued.textContent =
-      state.metal.id === 'titanium' ? '焼き入れ虹色' : 'いぶし仕上げ';
+    const hasIridescent = Boolean(state.metal.finishes?.antiqued?.iridescent);
+    el.btnFinishAntiqued.textContent = hasIridescent ? '焼き入れ虹色' : 'いぶし仕上げ';
     updateFinishButtons();
   }
 }
@@ -290,24 +511,27 @@ function resetAll() {
   el.meltBar.style.width = '0%';
   el.meltPercent.textContent = '0%';
 
+  syncSelectModeUI();
+  syncMaterialFromRecipe();
   setStage('select');
 }
 
 // ==================== 熱力学・鋳造物理ステップ ====================
 function stepSimulation(dt) {
   const m = state.metal;
+  const maxT = getMaxTemp();
 
   if (state.stage === 'furnace') {
     // 適温オートPID制御
     if (state.autoTemp) {
       const target = (m.optimalMin + m.optimalMax) * 0.5;
       const err = target - state.tempC;
+      const tol = maxT > 2500 ? 280 : 180;
       let desiredPower = 0;
-      if (err > 180) desiredPower = 1.0;
-      else if (err > 20) desiredPower = 0.25 + (err / 180) * 0.75;
-      else if (err > -15) {
-        // 平衡維持に必要なバーナー出力
-        desiredPower = Math.max(0.05, Math.min(1, (target - AMBIENT_TEMP) / (MAX_TEMP - AMBIENT_TEMP) * 1.01));
+      if (err > tol) desiredPower = 1.0;
+      else if (err > 20) desiredPower = 0.25 + (err / tol) * 0.75;
+      else if (err > -20) {
+        desiredPower = Math.max(0.05, Math.min(1, ((target - AMBIENT_TEMP) / (maxT - AMBIENT_TEMP)) * 1.01));
       } else {
         desiredPower = 0.0;
       }
@@ -316,18 +540,17 @@ function stepSimulation(dt) {
       el.burnerValue.textContent = `${Math.round(state.burnerPower * 100)}%`;
     }
 
-    // 炉内温度の加減速計算
-    const targetTemp = AMBIENT_TEMP + state.burnerPower * (MAX_TEMP - AMBIENT_TEMP);
+    // 炉内温度の加減速計算（プラズマアーク超高温炉でも快適な昇温速度）
+    const targetTemp = AMBIENT_TEMP + state.burnerPower * (maxT - AMBIENT_TEMP);
     const diff = targetTemp - state.tempC;
     const isMeltingNow = state.tempC >= m.meltingPoint && state.meltProgress < 1 && diff > 0;
-    // 潜熱吸収中は温度上昇が一時的に緩やかになるリアルな挙動
-    const rate = diff >= 0 ? (isMeltingNow ? 0.26 : 0.62) * m.heatGainMult : 0.24;
+    const rate = diff >= 0 ? (isMeltingNow ? 0.28 : 0.65) * m.heatGainMult : 0.24;
     state.tempC += diff * rate * dt;
-    state.tempC = Math.max(AMBIENT_TEMP, Math.min(MAX_TEMP, state.tempC));
+    state.tempC = Math.max(AMBIENT_TEMP, Math.min(maxT, state.tempC));
 
     // 融解進捗（融点到達後に潜熱を吸収して液化）
     if (state.tempC >= m.meltingPoint) {
-      const superheatBoost = 1 + Math.max(0, (state.tempC - m.meltingPoint) / 260);
+      const superheatBoost = 1 + Math.max(0, (state.tempC - m.meltingPoint) / (maxT > 2500 ? 400 : 260));
       const prev = state.meltProgress;
       state.meltProgress = Math.min(1, state.meltProgress + (dt / m.latentHeatSec) * superheatBoost);
       if (prev < 1 && state.meltProgress >= 1) {
@@ -346,37 +569,37 @@ function stepSimulation(dt) {
       state.oxidationPenalty = Math.min(18, state.oxidationPenalty + dt * 2.5);
     }
 
-    // 音声更新
     audio.updateFurnaceLoop(state.burnerPower > 0.02, state.burnerPower, state.tempC);
 
-    // UI更新
     const pct = Math.round(state.meltProgress * 100);
     el.meltPercent.textContent = `${pct}%`;
     el.meltBar.style.width = `${pct}%`;
 
-    const canPour = state.meltProgress >= 1 && state.tempC >= m.meltingPoint - 10;
+    const canPour = state.meltProgress >= 1 && state.tempC >= m.meltingPoint - 15;
     el.btnToPour.disabled = !canPour;
 
     if (state.tempC >= m.overheatTemp) {
       el.furnaceStatus.textContent = `⚠️ 過熱警告 (${Math.round(state.tempC)}°C)！火力を下げて適正温度帯(${m.optimalMin}–${m.optimalMax}°C)に戻してください。`;
       el.furnaceStatus.style.color = '#f87171';
     } else if (canPour && state.tempC >= m.optimalMin && state.tempC <= m.optimalMax) {
-      el.furnaceStatus.textContent = `✅ 融解完了・理想的な注湯温度です！今すぐ金型へ注げます。`;
+      el.furnaceStatus.textContent = `✅ 完全融解・理想的な注湯温度です！今すぐ金型へ注げます。`;
       el.furnaceStatus.style.color = '#4ade80';
     } else if (canPour) {
       el.furnaceStatus.textContent = `🔶 融解完了！可能であれば ${m.optimalMin}–${m.optimalMax}°C に整えてから注ぐと最高品質になります。`;
       el.furnaceStatus.style.color = '#fbbf24';
     } else if (state.tempC >= m.meltingPoint) {
-      el.furnaceStatus.textContent = `🔥 融点(${m.meltingPoint}°C)に到達！潜熱を吸収して融解中です…`;
+      el.furnaceStatus.textContent = `🔥 融点(${m.meltingPoint}°C)に到達！潜熱を吸収して均一に融解中です…`;
+      el.furnaceStatus.style.color = '#fbbf24';
+    } else if (m.isAlloy && state.tempC >= m.solidusTemp) {
+      el.furnaceStatus.textContent = `⚗️ 低融点金属から部分融解中…完全液化点 ${m.meltingPoint}°C まで昇温してください。`;
       el.furnaceStatus.style.color = '#fbbf24';
     } else {
-      el.furnaceStatus.textContent = `火力を上げて融点 ${m.meltingPoint}°C 以上に加熱してください。`;
+      el.furnaceStatus.textContent = `火力を上げて ${m.meltingPoint}°C 以上に加熱してください。`;
       el.furnaceStatus.style.color = '#94a3b8';
     }
   } else if (state.stage === 'pour') {
-    // 長押しボタン／スペースキー操作時の傾斜補間
     if (state.isHoldingPour && state.moldFill < 1) {
-      const targetTilt = 0.68; // 理想的な安定湯流れになる角度
+      const targetTilt = 0.68;
       state.pourTilt += (targetTilt - state.pourTilt) * Math.min(1, dt * 4.5);
       el.tiltSlider.value = String(Math.round(state.pourTilt * 100));
     } else if (!state.isHoldingPour && state.moldFill >= 1) {
@@ -386,22 +609,20 @@ function stepSimulation(dt) {
 
     el.tiltValue.textContent = `${Math.round(state.pourTilt * 68)}°`;
 
-    // 放熱（坩堝を炉から出したため穏やかに温度が下がる）
+    // 放熱（超高温金属は少し多めに放熱）
     if (state.moldFill < 1) {
-      state.tempC = Math.max(m.meltingPoint - 40, state.tempC - dt * 5.2);
+      const dropRate = maxT > 2500 ? 9.5 : 5.2;
+      state.tempC = Math.max(m.meltingPoint - 40, state.tempC - dt * dropRate);
     }
 
-    // 注湯流量計算
     if (state.pourTilt > 0.20 && state.moldFill < 1) {
       state.pourRate = (state.pourTilt - 0.20) / 0.80;
       const fillDelta = state.pourRate * 0.34 * dt;
       state.moldFill = Math.min(1, state.moldFill + fillDelta);
 
-      // 注湯時平均温度の記録
       state.pourTempSum += state.tempC * fillDelta;
       state.pourTempWeight += fillDelta;
 
-      // 速すぎる注湯による乱流・気泡ペナルティ
       if (state.pourRate > 0.72) {
         const excess = (state.pourRate - 0.72) / 0.28;
         state.pourStability = Math.max(45, state.pourStability - dt * 22 * excess);
@@ -428,16 +649,15 @@ function stepSimulation(dt) {
     el.pourStabilityVal.textContent = `${Math.round(state.pourStability)}%`;
   } else if (state.stage === 'cool') {
     const isQuench = state.coolingMode === 'quench';
-    const baseCool = (isQuench ? 0.62 : 0.20) * m.coolingRate;
+    const highTempBoost = maxT > 2500 ? 1.35 : 1.0;
+    const baseCool = (isQuench ? 0.65 : 0.22) * m.coolingRate * highTempBoost;
 
-    // 凝固点付近での潜熱放出プラトー
-    if (state.tempC <= m.meltingPoint + 12 && state.solidProgress < 1) {
-      const solidSpeed = (isQuench ? 0.85 : 0.34) * m.coolingRate;
+    if (state.tempC <= m.meltingPoint + 15 && state.solidProgress < 1) {
+      const solidSpeed = (isQuench ? 0.85 : 0.36) * m.coolingRate;
       state.solidProgress = Math.min(1, state.solidProgress + solidSpeed * dt);
-      // 凝固中は温度低下が緩やかに
-      state.tempC = Math.max(m.meltingPoint - 28, state.tempC - (state.tempC - AMBIENT_TEMP) * baseCool * 0.16 * dt);
+      state.tempC = Math.max(m.meltingPoint - 32, state.tempC - (state.tempC - AMBIENT_TEMP) * baseCool * 0.16 * dt);
     } else {
-      const delta = (state.tempC - AMBIENT_TEMP) * baseCool * dt + (isQuench ? 45 : 14) * dt;
+      const delta = (state.tempC - AMBIENT_TEMP) * baseCool * dt + (isQuench ? 48 : 16) * dt;
       state.tempC = Math.max(AMBIENT_TEMP, state.tempC - delta);
     }
 
@@ -464,12 +684,12 @@ function stepSimulation(dt) {
 
 function updateTelemetryUI() {
   const m = state.metal;
-  const pct = Math.max(0, Math.min(100, ((state.tempC - AMBIENT_TEMP) / (MAX_TEMP - AMBIENT_TEMP)) * 100));
+  const maxT = getMaxTemp();
+  const pct = Math.max(0, Math.min(100, ((state.tempC - AMBIENT_TEMP) / (maxT - AMBIENT_TEMP)) * 100));
   el.teleTemp.textContent = `${Math.round(state.tempC)}°C`;
   el.pyroFill.style.width = `${pct}%`;
   el.pyroNeedle.style.left = `${pct}%`;
 
-  // 相状態バッジ
   el.telePhase.className = 'phase-badge';
   if (state.stage === 'inspect') {
     el.telePhase.textContent = '完成・硬化済';
@@ -478,7 +698,7 @@ function updateTelemetryUI() {
     if (state.tempC <= 85 && state.solidProgress >= 1) {
       el.telePhase.textContent = '硬化完了';
       el.telePhase.classList.add('optimal');
-    } else if (state.solidProgress < 1 && state.tempC <= m.meltingPoint + 15) {
+    } else if (state.solidProgress < 1 && state.tempC <= m.meltingPoint + 18) {
       el.telePhase.textContent = '凝固・結晶化中';
       el.telePhase.classList.add('melting');
     } else {
@@ -496,6 +716,9 @@ function updateTelemetryUI() {
   } else if (state.tempC >= m.meltingPoint) {
     el.telePhase.textContent = `融解中 ${Math.round(state.meltProgress * 100)}%`;
     el.telePhase.classList.add('melting');
+  } else if (m.isAlloy && state.tempC >= m.solidusTemp) {
+    el.telePhase.textContent = '固液共存（部分融解）';
+    el.telePhase.classList.add('melting');
   } else {
     el.telePhase.textContent = state.ingotsCharged ? '固体（加熱中）' : '固体（待機）';
   }
@@ -506,35 +729,32 @@ function evaluateAndCompleteCast() {
   const m = state.metal;
   const avgPourTemp = state.pourTempWeight > 0 ? state.pourTempSum / state.pourTempWeight : m.optimalMin;
 
-  // 1. 注湯温度スコア (0..45)
   let tempScore = 45;
   if (avgPourTemp < m.optimalMin) {
     const diff = m.optimalMin - avgPourTemp;
-    tempScore = Math.max(15, Math.round(45 - diff * 0.25));
+    tempScore = Math.max(15, Math.round(45 - diff * 0.22));
   } else if (avgPourTemp > m.optimalMax) {
     const diff = avgPourTemp - m.optimalMax;
-    tempScore = Math.max(15, Math.round(45 - diff * 0.16));
+    tempScore = Math.max(15, Math.round(45 - diff * 0.14));
   }
 
-  // 2. 湯流れ安定度スコア (0..35)
   const flowScore = Math.round((state.pourStability / 100) * 35);
 
-  // 3. 冷却・酸化防止プロセススコア (0..20)
   let procScore = 20 - Math.round(state.overheatPenalty * 0.45) - Math.round(state.oxidationPenalty * 0.7);
   procScore = Math.max(4, Math.min(20, procScore));
 
   const total = Math.max(0, Math.min(100, tempScore + flowScore + procScore));
   let grade = 'C';
-  let title = '実用鋳造メダル';
+  let title = m.isAlloy ? '実用合金メダル' : '実用鋳造メダル';
   if (total >= 90) {
     grade = 'S';
-    title = '特級・匠の極上メダル';
+    title = m.isAlloy ? '特級・匠の極上合金メダル' : '特級・匠の極上メダル';
   } else if (total >= 78) {
     grade = 'A';
-    title = '一級・精密鋳造メダル';
+    title = m.isAlloy ? '一級・精密合金メダル' : '一級・精密鋳造メダル';
   } else if (total >= 62) {
     grade = 'B';
-    title = '良級・標準鋳造メダル';
+    title = m.isAlloy ? '良級・標準合金メダル' : '良級・標準鋳造メダル';
   }
 
   state.qualityScore = total;
@@ -547,12 +767,13 @@ function evaluateAndCompleteCast() {
     avgPourTemp: Math.round(avgPourTemp),
   };
 
-  // デフォルト仕上げ（チタンの水冷なら焼き入れ虹色をデフォルト演出にしても映える）
-  state.finish = m.id === 'titanium' && state.coolingMode === 'quench' ? 'antiqued' : 'polished';
+  const hasIridescent = Boolean(m.finishes?.antiqued?.iridescent);
+  state.finish = hasIridescent && state.coolingMode === 'quench' ? 'antiqued' : 'polished';
 
   renderResultSummary();
   saveToCollection();
-  audio.playMedalChime(m.id);
+  const primaryId = m.components?.[0]?.id || m.id;
+  audio.playMedalChime(primaryId);
   setStage('inspect');
 }
 
@@ -563,7 +784,9 @@ function renderResultSummary() {
 
   el.resultGrade.textContent = d.grade;
   el.resultTitle.textContent = d.title;
-  el.resultSubtitle.textContent = `${m.name} (${m.symbol}) • ${weight} g • 総合スコア ${state.qualityScore}/100`;
+  el.resultSubtitle.textContent = m.isAlloy
+    ? `${m.name} [${m.formulaText}] • ${weight} g • 総合 ${state.qualityScore}/100`
+    : `${m.name} (${m.symbol}) • ${weight} g • 総合スコア ${state.qualityScore}/100`;
 
   el.scoreTemp.textContent = `${d.temp} / 45 pt (平均 ${d.avgPourTemp}°C)`;
   el.scoreFlow.textContent = `${d.flow} / 35 pt`;
@@ -591,7 +814,6 @@ function persistCollection() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(collection.slice(0, 24)));
   } catch {
-    // 容量制限時は古い項目を減らして再保存
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(collection.slice(0, 10)));
     } catch {}
@@ -606,6 +828,8 @@ function saveToCollection() {
   const entry = {
     id,
     metalId: state.metal.id,
+    isAlloy: Boolean(state.metal.isAlloy),
+    recipe: state.metal.recipe.map((r) => ({ ...r })),
     finish: state.finish,
     qualityScore: state.qualityScore,
     scoreDetail: { ...state.scoreDetail },
@@ -631,45 +855,60 @@ function updateCurrentCollectionFinish() {
 }
 
 function renderGallery() {
-  const uniqueMetals = new Set(collection.map((c) => c.metalId));
-  el.galleryCount.textContent = `鋳造済み金属: ${uniqueMetals.size} / ${METALS.length}種`;
+  const uniquePure = new Set(collection.filter((c) => !c.isAlloy).map((c) => c.metalId));
+  const alloyCount = collection.filter((c) => c.isAlloy).length;
+  el.galleryCount.textContent =
+    alloyCount > 0
+      ? `単体コンプ: ${uniquePure.size} / ${METALS.length}種 ・ 合金: ${alloyCount}個`
+      : `鋳造済み金属: ${uniquePure.size} / ${METALS.length}種`;
 
   if (collection.length === 0) {
     el.galleryGrid.innerHTML =
-      '<div class="gallery-empty">まだ鋳造されたメダルがありません。溶鉱炉で金属を溶かし、最初のメダルを鋳造しましょう！</div>';
+      '<div class="gallery-empty">まだ鋳造されたメダルがありません。単体金属またはオリジナル合金で最初のメダルを鋳造しましょう！</div>';
     return;
   }
 
-  const finishName = (mId, fin) => {
+  const finishName = (mat, fin) => {
     if (fin === 'raw') return '鋳肌';
     if (fin === 'polished') return '鏡面研磨';
-    return mId === 'titanium' ? '焼き入れ虹色' : 'いぶし';
+    return mat.finishes?.antiqued?.iridescent ? '焼き入れ虹色' : 'いぶし';
   };
 
   el.galleryGrid.innerHTML = '';
   collection.forEach((item) => {
-    const m = getMetalById(item.metalId);
+    const recipe = item.recipe && item.recipe.length ? item.recipe : [{ id: item.metalId, ratio: 100 }];
+    const mat = buildMaterialFromRecipe(recipe);
+
     const card = document.createElement('div');
     card.className = 'gallery-item';
     card.innerHTML = `
       <span class="gallery-grade">${item.scoreDetail?.grade || 'A'}</span>
-      <img src="${item.thumb}" alt="${m.name}メダル" />
-      <div class="gallery-item-title">${m.name} (${m.symbol})</div>
-      <div class="gallery-item-meta">${finishName(m.id, item.finish)} • ${getMedalWeightGrams(m).toFixed(1)}g<br/>${item.qualityScore}pt (${item.createdAt})</div>
+      <img src="${item.thumb}" alt="${mat.name}メダル" />
+      <div class="gallery-item-title">${mat.name}</div>
+      <div class="gallery-item-meta">${mat.isAlloy ? mat.formulaText : mat.symbol} • ${finishName(mat, item.finish)}<br/>${getMedalWeightGrams(mat).toFixed(1)}g • ${item.qualityScore}pt (${item.createdAt})</div>
     `;
     card.addEventListener('click', () => {
       audio.playSwitchClick();
-      state.metal = m;
+      state.recipe = recipe.map((r) => ({ ...r }));
+      state.selectMode = mat.isAlloy ? 'alloy' : 'pure';
+      state.metal = mat;
       state.finish = item.finish;
       state.qualityScore = item.qualityScore;
-      state.scoreDetail = item.scoreDetail || { temp: 40, flow: 32, process: 18, grade: 'A', title: '鋳造メダル', avgPourTemp: m.optimalMin };
+      state.scoreDetail = item.scoreDetail || {
+        temp: 40,
+        flow: 32,
+        process: 18,
+        grade: 'A',
+        title: '鋳造メダル',
+        avgPourTemp: mat.optimalMin,
+      };
       state.coolingMode = item.coolingMode || 'air';
       state.currentGalleryId = item.id;
       state.tempC = AMBIENT_TEMP;
       updatePyrometerZones();
       renderResultSummary();
       setStage('inspect');
-      stage.demoldProgress = 1; // ギャラリー鑑賞時は型開きをスキップして即表示
+      stage.demoldProgress = 1;
       window.scrollTo({ top: 0, behavior: 'smooth' });
     });
     el.galleryGrid.appendChild(card);
@@ -678,7 +917,6 @@ function renderGallery() {
 
 // ==================== イベントバインド ====================
 function bindEvents() {
-  // 音声ミュート
   let muted = false;
   el.btnSound.addEventListener('click', () => {
     muted = !muted;
@@ -686,10 +924,31 @@ function bindEvents() {
     el.btnSound.textContent = muted ? '🔇 効果音 OFF' : '🔊 効果音 ON';
   });
 
-  // リセット
   el.btnReset.addEventListener('click', () => {
     audio.playSwitchClick();
     resetAll();
+  });
+
+  // STEP 1: 単体 / 合金モード切替・均等配分
+  el.btnModePure.addEventListener('click', () => {
+    audio.playSwitchClick();
+    setSelectMode('pure');
+  });
+
+  el.btnModeAlloy.addEventListener('click', () => {
+    audio.playSwitchClick();
+    setSelectMode('alloy');
+  });
+
+  el.btnEqualRatio.addEventListener('click', () => {
+    audio.playSwitchClick();
+    const n = state.recipe.length;
+    if (n === 0) return;
+    const base = Math.floor(100 / n);
+    state.recipe.forEach((r, i) => {
+      r.ratio = base + (i === 0 ? 100 - base * n : 0);
+    });
+    syncMaterialFromRecipe();
   });
 
   // STEP 1 -> STEP 2（インゴット投入）
@@ -699,12 +958,12 @@ function bindEvents() {
     state.meltProgress = 0;
     state.overheatPenalty = 0;
     state.oxidationPenalty = 0;
-    // チタンは自動でアラート表示（Arシールドはユーザーが手動ONまたは気づきやすく）
     stage.triggerIngotDrop();
     const pitch = state.metal.density < 5 ? 1.28 : state.metal.density > 12 ? 0.78 : 1.0;
     audio.playIngotDrop(pitch);
     setStage('furnace');
-    showToast(`${state.metal.name}インゴットを坩堝に投入！バーナーに点火してください`);
+    const modeNote = state.metal.isUltraHighTemp ? '（プラズマアーク超高温炉モード起動！）' : '';
+    showToast(`${state.metal.name}を坩堝に投入！バーナーに点火してください${modeNote}`);
   });
 
   // STEP 2: バーナー操作
@@ -731,7 +990,9 @@ function bindEvents() {
     audio.playSwitchClick();
     state.autoTemp = e.target.checked;
     if (state.autoTemp) {
-      showToast(`🎯 ${state.metal.name}の適正鋳造温度(${Math.round((state.metal.optimalMin + state.metal.optimalMax) / 2)}°C)へ自動制御中`);
+      showToast(
+        `🎯 ${state.metal.name}の適正鋳造温度(${Math.round((state.metal.optimalMin + state.metal.optimalMax) / 2)}°C)へ自動制御中`
+      );
     }
   });
 
@@ -749,7 +1010,7 @@ function bindEvents() {
     setStage('pour');
   });
 
-  // STEP 3: 注湯操作（ボタン長押し・タッチ・Spaceキー・スライダー）
+  // STEP 3: 注湯操作
   const startPourHold = (e) => {
     if (e) e.preventDefault();
     if (state.stage !== 'pour' || state.moldFill >= 1) return;
@@ -838,7 +1099,7 @@ function bindEvents() {
     resetAll();
   });
 
-  // キャンバス上のマウス・タッチで完成メダルの3D角度をインタラクティブ操作
+  // キャンバス上のマウス・タッチで完成メダルの3D角度を操作
   const updateInspectTilt = (clientX, clientY) => {
     if (state.stage !== 'inspect') return;
     const rect = el.canvas.getBoundingClientRect();
@@ -860,7 +1121,6 @@ function bindEvents() {
     { passive: false }
   );
 
-  // 履歴クリア
   el.btnClearGallery.addEventListener('click', () => {
     if (collection.length === 0) return;
     audio.playSwitchClick();
@@ -886,7 +1146,9 @@ function loop(now) {
 
 // 初期化
 buildMetalGrid();
-selectMetal('silver');
+buildAlloyPresets();
+syncSelectModeUI();
+syncMaterialFromRecipe();
 loadCollection();
 bindEvents();
 setStage('select');

@@ -377,7 +377,63 @@ export class FoundryStage {
     // --- 坩堝（るつぼ：黒鉛製） ---
     this.drawCrucibleWithMetal(ctx, fx, 310, state, time);
 
-    // Ar不活性ガスシールド（チタン用・またはON時）
+    // タングステン等・超高温プラズマアーク電極＆アーク放電演出
+    if (state.metal.isUltraHighTemp) {
+      [-30, 30].forEach((offsetX, idx) => {
+        const ex = fx + offsetX;
+        // 上部から降下する黒鉛プラズマ電極
+        const elecGrad = ctx.createLinearGradient(ex - 7, 114, ex + 7, 114);
+        elecGrad.addColorStop(0, '#1e2430');
+        elecGrad.addColorStop(0.5, '#525e75');
+        elecGrad.addColorStop(1, '#171b24');
+        ctx.fillStyle = elecGrad;
+        ctx.fillRect(ex - 7, 114, 14, 108);
+        ctx.strokeStyle = 'rgba(125, 211, 252, 0.35)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(ex - 7, 114, 14, 108);
+
+        // 電極先端の白熱
+        if (state.burnerPower > 0.1) {
+          const tipGlow = ctx.createRadialGradient(ex, 222, 1, ex, 222, 22);
+          tipGlow.addColorStop(0, 'rgba(224, 246, 255, 0.95)');
+          tipGlow.addColorStop(0.5, 'rgba(56, 189, 248, 0.55)');
+          tipGlow.addColorStop(1, 'rgba(56, 189, 248, 0)');
+          ctx.fillStyle = tipGlow;
+          ctx.beginPath();
+          ctx.arc(ex, 222, 22, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // プラズマアーク放電（高出力・高温時）
+        if (state.burnerPower > 0.25 && state.tempC > 950) {
+          ctx.save();
+          ctx.shadowColor = '#38bdf8';
+          ctx.shadowBlur = 16;
+          ctx.strokeStyle = state.tempC > 2200 ? '#e0f2fe' : '#7dd3fc';
+          ctx.lineWidth = 2.4 + state.burnerPower * 1.6;
+          ctx.beginPath();
+          ctx.moveTo(ex, 222);
+          const targetX = fx + (idx === 0 ? -12 : 12) + Math.sin(time * 47 + idx * 3) * 14;
+          const targetY = 278;
+          for (let step = 1; step <= 4; step++) {
+            const t = step / 5;
+            const jx = ex + (targetX - ex) * t + Math.sin(time * 65 + step * 7 + idx) * 9;
+            const jy = 222 + (targetY - 222) * t;
+            ctx.lineTo(jx, jy);
+          }
+          ctx.lineTo(targetX, targetY);
+          ctx.stroke();
+          ctx.restore();
+        }
+      });
+
+      ctx.fillStyle = '#bae6fd';
+      ctx.font = '700 10px monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText('PLASMA ARC 3900°C', fx - 114, 134);
+    }
+
+    // Ar不活性ガスシールド（チタン・タングステン用・またはON時）
     if (state.argonShield) {
       const shGrad = ctx.createLinearGradient(fx, 130, fx, 385);
       shGrad.addColorStop(0, 'rgba(72, 214, 255, 0.05)');
@@ -484,9 +540,21 @@ export class FoundryStage {
     ctx.fillRect(cx - 60, cy - 60, 120, 125);
 
     if (state.ingotsCharged) {
-      // 1. 融解した溶湯プール (meltProgress に応じて上昇)
-      if (melt > 0.01) {
-        const poolH = 14 + melt * 74;
+      // 1. 融解した溶湯プール (meltProgress または低融点成分の先行融解に応じて上昇)
+      const comps = metal.components && metal.components.length ? metal.components : [{ metal, fraction: 1 }];
+      let partialAlloyPool = 0;
+      if (metal.isAlloy && state.tempC > 380) {
+        comps.forEach((c) => {
+          if (state.tempC >= c.metal.meltingPoint) {
+            const excess = Math.min(1, (state.tempC - c.metal.meltingPoint) / 140);
+            partialAlloyPool += c.fraction * (0.35 + excess * 0.65);
+          }
+        });
+      }
+      const visualMelt = Math.max(melt, partialAlloyPool * 0.72);
+
+      if (visualMelt > 0.01) {
+        const poolH = 14 + visualMelt * 74;
         const poolY = cy + 56 - poolH;
         const base = metal.finishes.polished.base;
         // 低温金属(亜鉛420℃)でも溶湯らしく輝かせる
@@ -504,19 +572,33 @@ export class FoundryStage {
         ctx.beginPath();
         ctx.moveTo(cx - 60, cy + 60);
         for (let x = cx - 60; x <= cx + 60; x += 6) {
-          const wave = Math.sin(x * 0.14 + time * 7.5) * (2.5 + melt * 2.0);
+          const wave = Math.sin(x * 0.14 + time * 7.5) * (2.5 + visualMelt * 2.0);
           ctx.lineTo(x, poolY + wave);
         }
         ctx.lineTo(cx + 60, cy + 60);
         ctx.closePath();
         ctx.fill();
 
+        // 合金融解時のマーブル対流リボン
+        if (metal.isAlloy && comps.length >= 2) {
+          const c2 = comps[1].metal.finishes.polished.base;
+          ctx.strokeStyle = `rgba(${Math.min(255, c2[0] + 60)}, ${Math.min(255, c2[1] + 40)}, ${Math.min(255, c2[2] + 30)}, 0.42)`;
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          for (let x = cx - 44; x <= cx + 44; x += 6) {
+            const sw = poolY + poolH * 0.45 + Math.sin(x * 0.12 - time * 5.2) * 7;
+            if (x === cx - 44) ctx.moveTo(x, sw);
+            else ctx.lineTo(x, sw);
+          }
+          ctx.stroke();
+        }
+
         // 溶湯表面の泡・対流ハイライト
         ctx.strokeStyle = 'rgba(255, 250, 225, 0.75)';
         ctx.lineWidth = 2;
         ctx.beginPath();
         for (let x = cx - 56; x <= cx + 56; x += 6) {
-          const wave = Math.sin(x * 0.14 + time * 7.5) * (2.5 + melt * 2.0);
+          const wave = Math.sin(x * 0.14 + time * 7.5) * (2.5 + visualMelt * 2.0);
           if (x === cx - 56) ctx.moveTo(x, poolY + wave);
           else ctx.lineTo(x, poolY + wave);
         }
@@ -535,30 +617,56 @@ export class FoundryStage {
         }
       }
 
-      // 2. 固体インゴット（meltProgress に応じて沈み込み・縮小して溶けていく）
+      // 2. 固体インゴット（合金時は各構成金属のインゴットを色・元素記号別で描画し、低融点から先に融解！）
       if (melt < 0.98) {
-        const solidScale = Math.max(0, 1 - melt * 0.95);
         const dropOffset = this.ingotDropAnim > 0 && this.ingotDropAnim < 1
           ? -110 * Math.pow(1 - this.ingotDropAnim, 2)
           : 0;
-        const sinkY = melt * 34;
 
-        const base = metal.finishes.raw.base;
-        const hi = metal.finishes.polished.highlight;
-        const glow = bb.a;
-        const ir = Math.round(base[0] * (1 - glow * 0.65) + bb.r * glow);
-        const ig = Math.round(base[1] * (1 - glow * 0.65) + bb.g * glow);
-        const ib = Math.round(base[2] * (1 - glow * 0.65) + bb.b * glow);
+        // 配合構成に応じて最大4つのインゴットスロットを割り当て
+        const slots =
+          comps.length === 1
+            ? [
+                { m: comps[0].metal, x: cx - 18, y: cy + 32, rot: -0.22, delay: 1.0 },
+                { m: comps[0].metal, x: cx + 16, y: cy + 28, rot: 0.25, delay: 1.15 },
+                { m: comps[0].metal, x: cx - 2, y: cy + 6, rot: -0.06, delay: 1.35 },
+              ]
+            : comps.length === 2
+            ? [
+                { m: comps[0].metal, x: cx - 19, y: cy + 32, rot: -0.2, delay: 1.0 },
+                { m: comps[1].metal, x: cx + 18, y: cy + 28, rot: 0.24, delay: 1.15 },
+                { m: comps[0].metal, x: cx - 2, y: cy + 5, rot: -0.05, delay: 1.32 },
+              ]
+            : comps.slice(0, 4).map((c, idx) => {
+                const pos = [
+                  { x: cx - 20, y: cy + 34, rot: -0.22 },
+                  { x: cx + 19, y: cy + 31, rot: 0.22 },
+                  { x: cx - 14, y: cy + 8, rot: 0.14 },
+                  { x: cx + 15, y: cy + 4, rot: -0.16 },
+                ][idx];
+                return { m: c.metal, ...pos, delay: 1.0 + idx * 0.14 };
+              });
 
-        const ingots = [
-          { x: cx - 18, y: cy + 32 + sinkY + dropOffset, rot: -0.22 },
-          { x: cx + 16, y: cy + 28 + sinkY + dropOffset * 1.15, rot: 0.25 },
-          { x: cx - 2, y: cy + 6 + sinkY + dropOffset * 1.35, rot: -0.06 },
-        ];
+        slots.forEach((ing) => {
+          // 各構成金属ごとの個別融解度（低融点金属が先に小さくなり、全体melt=1で完全溶解）
+          let compMelt = melt;
+          if (metal.isAlloy && state.tempC >= ing.m.meltingPoint) {
+            const localMelt = Math.min(0.92, (state.tempC - ing.m.meltingPoint) / 180);
+            compMelt = Math.max(melt, localMelt);
+          }
+          const solidScale = Math.max(0, 1 - compMelt * 0.96);
+          if (solidScale <= 0.04) return;
 
-        ingots.forEach((ing) => {
+          const sinkY = compMelt * 34;
+          const base = ing.m.finishes.raw.base;
+          const hi = ing.m.finishes.polished.highlight;
+          const glow = bb.a;
+          const ir = Math.round(base[0] * (1 - glow * 0.65) + bb.r * glow);
+          const ig = Math.round(base[1] * (1 - glow * 0.65) + bb.g * glow);
+          const ib = Math.round(base[2] * (1 - glow * 0.65) + bb.b * glow);
+
           ctx.save();
-          ctx.translate(ing.x, ing.y);
+          ctx.translate(ing.x, ing.y + sinkY + dropOffset * ing.delay);
           ctx.rotate(ing.rot);
           ctx.scale(solidScale, solidScale);
 
@@ -575,11 +683,11 @@ export class FoundryStage {
           ctx.lineWidth = 1.2;
           ctx.stroke();
 
-          ctx.fillStyle = glow > 0.6 ? 'rgba(60,15,0,0.65)' : 'rgba(20,24,32,0.72)';
+          ctx.fillStyle = glow > 0.6 ? 'rgba(60,15,0,0.65)' : 'rgba(20,24,32,0.78)';
           ctx.font = '700 11px monospace';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillText(metal.symbol, 0, 1);
+          ctx.fillText(ing.m.symbol, 0, 1);
           ctx.restore();
         });
       }

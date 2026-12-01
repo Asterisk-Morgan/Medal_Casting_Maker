@@ -188,8 +188,9 @@ class FoundryAudio {
       copper: 493.88,
       iron: 392.0,
       titanium: 880.0,
+      tungsten: 329.63,
     };
-    const root = baseMap[metalId] || 587.33;
+    const root = baseMap[metalId] || 622.25;
     const notes = [root, root * 1.25, root * 1.5, root * 2.0];
     notes.forEach((freq, idx) => {
       const osc = ctx.createOscillator();

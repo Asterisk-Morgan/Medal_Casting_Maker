@@ -415,24 +415,54 @@ body {
   color: var(--text-muted);
 }
 
+/* モード切替タブ（単体 / 合金） */
+.mode-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  background: #0e1118;
+  padding: 4px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+}
+
+.mode-btn {
+  cursor: pointer;
+  border: none;
+  border-radius: 7px;
+  padding: 8px 10px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  background: transparent;
+  transition: background 0.18s, color 0.18s;
+}
+
+.mode-btn.active {
+  background: linear-gradient(135deg, rgba(249, 115, 22, 0.25), rgba(245, 158, 11, 0.25));
+  color: #fff;
+  box-shadow: inset 0 0 0 1px rgba(249, 115, 22, 0.55);
+}
+
 /* 金属選択グリッド */
 .metal-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 8px;
+  gap: 7px;
 }
 
 .metal-card {
   cursor: pointer;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 9px 11px;
+  gap: 9px;
+  padding: 8px 10px;
   border-radius: var(--radius-md);
   background: var(--bg-card);
   border: 1.5px solid var(--border-subtle);
   color: var(--text-main);
   text-align: left;
+  position: relative;
   transition: transform 0.15s, border-color 0.18s, background 0.18s;
 }
 
@@ -446,6 +476,171 @@ body {
   border-color: var(--accent-fire);
   background: rgba(249, 115, 22, 0.13);
   box-shadow: 0 0 0 1px rgba(249, 115, 22, 0.35);
+}
+
+.metal-card .card-check {
+  position: absolute;
+  top: 6px;
+  right: 7px;
+  font-size: 0.65rem;
+  font-weight: 800;
+  color: #fb923c;
+}
+
+/* 合金調合パネル */
+.alloy-panel {
+  background: rgba(13, 17, 25, 0.72);
+  border: 1px solid rgba(245, 158, 11, 0.28);
+  border-radius: var(--radius-md);
+  padding: 11px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.alloy-presets-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #fde68a;
+}
+
+.btn-link {
+  cursor: pointer;
+  background: none;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #cbd5e1;
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 5px;
+}
+
+.btn-link:hover {
+  border-color: var(--accent-gold);
+  color: #fff;
+}
+
+.alloy-preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.preset-chip {
+  cursor: pointer;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elevated);
+  color: #e2e8f0;
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 999px;
+  transition: border-color 0.16s, background 0.16s;
+}
+
+.preset-chip:hover {
+  border-color: var(--accent-gold);
+  background: rgba(245, 158, 11, 0.2);
+  color: #fff;
+}
+
+.recipe-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.recipe-row {
+  display: grid;
+  grid-template-columns: 76px 1fr 40px 22px;
+  align-items: center;
+  gap: 8px;
+  background: var(--bg-card);
+  padding: 6px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--border-subtle);
+}
+
+.recipe-metal {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.recipe-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.recipe-slider {
+  width: 100%;
+  accent-color: var(--accent-gold);
+  cursor: pointer;
+}
+
+.recipe-pct {
+  font-family: ui-monospace, monospace;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-align: right;
+  color: #fde68a;
+}
+
+.recipe-remove {
+  cursor: pointer;
+  border: none;
+  background: rgba(255, 255, 255, 0.06);
+  color: #94a3b8;
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  font-size: 0.85rem;
+  line-height: 1;
+}
+
+.recipe-remove:hover:not(:disabled) {
+  background: rgba(248, 113, 113, 0.24);
+  color: #fca5a5;
+}
+
+.recipe-remove:disabled {
+  opacity: 0.25;
+  cursor: not-allowed;
+}
+
+.detail-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 3px;
+}
+
+.formula-tag {
+  font-size: 0.67rem;
+  font-weight: 700;
+  font-family: ui-monospace, monospace;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: rgba(245, 158, 11, 0.18);
+  color: #fde68a;
+}
+
+.plasma-tag {
+  font-size: 0.67rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: rgba(56, 189, 248, 0.2);
+  color: #7dd3fc;
 }
 
 .ingot-badge {

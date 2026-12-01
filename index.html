@@ -68,7 +68,7 @@
             <div class="pyro-fill" id="pyro-fill"></div>
             <div class="pyro-needle" id="pyro-needle"></div>
           </div>
-          <div class="pyro-scale">
+          <div class="pyro-scale" id="pyro-scale">
             <span>25°C</span>
             <span>500°C</span>
             <span>1000°C</span>
@@ -80,23 +80,44 @@
 
       <!-- 右側：工程別コントロールコンソール -->
       <aside class="console-column">
-        <!-- STEP 1: 金属選定 -->
+        <!-- STEP 1: 金属選定・合金配合 -->
         <div class="console-card" id="panel-select">
           <div class="panel-head">
             <span class="step-tag">STEP 1</span>
-            <h2>鋳造する金属を選ぶ</h2>
+            <h2>金属選定・合金調合</h2>
           </div>
-          <p class="panel-desc">
-            金属ごとに融点・適正鋳造温度・重量・光沢が異なります。インゴットを選択し、溶鉱炉の坩堝（るつぼ）へ投入しましょう。
+
+          <!-- 単体 / 合金モード切替 -->
+          <div class="mode-switch" role="tablist">
+            <button id="btn-mode-pure" class="mode-btn active" role="tab">🔩 単体金属</button>
+            <button id="btn-mode-alloy" class="mode-btn" role="tab">⚗️ 合金調合（2〜4種）</button>
+          </div>
+
+          <p class="panel-desc" id="select-desc">
+            8種類の金属から選び、溶鉱炉の坩堝へ投入します。タングステン（3422°C）選択時はプラズマアーク超高温炉が自動稼働します。
           </p>
 
           <div class="metal-grid" id="metal-grid"></div>
+
+          <!-- 合金調合エリア（合金モード時表示） -->
+          <div class="alloy-panel hidden" id="alloy-panel">
+            <div class="alloy-presets-head">
+              <span>有名合金プリセット</span>
+              <button id="btn-equal-ratio" class="btn-link" type="button">均等配分</button>
+            </div>
+            <div class="alloy-preset-row" id="alloy-preset-row"></div>
+            <div class="recipe-list" id="recipe-list"></div>
+          </div>
 
           <div class="metal-detail-box" id="metal-detail-box">
             <div class="detail-top">
               <div>
                 <h3 id="detail-name">銀 <small>Silver (Ag)</small></h3>
-                <span class="difficulty-tag" id="detail-diff">中級</span>
+                <div class="detail-badges">
+                  <span class="difficulty-tag" id="detail-diff">中級</span>
+                  <span class="formula-tag hidden" id="detail-formula">Cu 70% + Zn 30%</span>
+                  <span class="plasma-tag hidden" id="detail-plasma">⚡ プラズマアーク炉 3900°C</span>
+                </div>
               </div>
               <div class="design-ref">
                 <img src="Medal.png" alt="金型デザイン参照" />
@@ -106,7 +127,7 @@
             <p id="detail-desc" class="detail-desc"></p>
             <div class="spec-grid">
               <div class="spec-item">
-                <span>融点</span>
+                <span id="spec-mp-label">融点</span>
                 <strong id="spec-mp">962°C</strong>
               </div>
               <div class="spec-item">
@@ -137,8 +158,8 @@
           </div>
 
           <div id="titanium-warning" class="alert-banner hidden">
-            <strong>⚡ チタン高反応性アラート：</strong>
-            高温のチタンは空気中の酸素と結合し脆化します。下の「Ar不活性ガスシールド」をONにして融解してください。
+            <strong>⚡ 高温酸化アラート：</strong>
+            <span id="shield-warning-text">チタンやタングステンは高温で酸素と激しく反応します。下の「Ar不活性ガスシールド」をONにして融解してください。</span>
           </div>
 
           <div class="control-block">
