@@ -1,6 +1,6 @@
 // 溶鉱炉・坩堝・注湯ストリーム・金型冷却・完成メダル3D鑑賞の統合Canvasレンダラー
-import { tempToBlackbody, getDemoldTemp } from './metals.js';
-import { drawMoldCavityEmblem, MedalReliefRenderer } from './medalRenderer.js';
+import { tempToBlackbody, getDemoldTemp } from './metals.js?v=20261208b';
+import { drawMoldCavityEmblem, MedalReliefRenderer } from './medalRenderer.js?v=20261208b';
 
 export class FoundryStage {
   constructor(canvas) {

@@ -5,9 +5,9 @@ import {
   buildMaterialFromRecipe,
   getMedalWeightGrams,
   getDemoldTemp,
-} from './metals.js';
-import { audio } from './audio.js';
-import { FoundryStage } from './furnaceCanvas.js';
+} from './metals.js?v=20261208b';
+import { audio } from './audio.js?v=20261208b';
+import { FoundryStage } from './furnaceCanvas.js?v=20261208b';
 
 const STORAGE_KEY = 'medal_casting_collection_v1';
 const AMBIENT_TEMP = 25;
@@ -578,19 +578,17 @@ function stepSimulation(dt) {
   const maxT = getMaxTemp();
 
   if (state.stage === 'furnace') {
-    // 適温オートPID制御
+    // 適温オートPID制御（全温度帯で目標温度の平衡火力を基準に滑らかに追従）
     if (state.autoTemp) {
       const target = (m.optimalMin + m.optimalMax) * 0.5;
       const err = target - state.tempC;
       const tol = maxT > 2500 ? 280 : 180;
+      const eqPower = Math.max(0, Math.min(1, (target - AMBIENT_TEMP) / (maxT - AMBIENT_TEMP)));
       let desiredPower = 0;
       if (err > tol) desiredPower = 1.0;
-      else if (err > 20) desiredPower = 0.25 + (err / tol) * 0.75;
-      else if (err > -20) {
-        desiredPower = Math.max(0.05, Math.min(1, ((target - AMBIENT_TEMP) / (maxT - AMBIENT_TEMP)) * 1.01));
-      } else {
-        desiredPower = 0.0;
-      }
+      else if (err > 15) desiredPower = Math.min(1, eqPower + (err / tol) * (1 - eqPower) + 0.04);
+      else if (err > -20) desiredPower = eqPower;
+      else desiredPower = Math.max(0, eqPower * Math.max(0, 1 + err / tol));
       state.burnerPower += (desiredPower - state.burnerPower) * Math.min(1, dt * 4.5);
       el.burnerSlider.value = String(Math.round(state.burnerPower * 100));
       el.burnerValue.textContent = `${Math.round(state.burnerPower * 100)}%`;

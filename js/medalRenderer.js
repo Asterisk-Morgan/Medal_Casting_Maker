@@ -1,5 +1,5 @@
 // Medal.png 準拠の高精度レリーフ・法線マップ金属シェーダー＆金型キャビティ描画
-import { tempToBlackbody } from './metals.js';
+import { tempToBlackbody } from './metals.js?v=20261208b';
 
 /**
  * Medal.png (512x512座標系) の正確な幾何学形状をパス描画する
