@@ -1,5 +1,5 @@
 // 溶鉱炉・坩堝・注湯ストリーム・金型冷却・完成メダル3D鑑賞の統合Canvasレンダラー
-import { tempToBlackbody, blackbodyCSS } from './metals.js';
+import { tempToBlackbody, getDemoldTemp } from './metals.js';
 import { drawMoldCavityEmblem, MedalReliefRenderer } from './medalRenderer.js';
 
 export class FoundryStage {
@@ -170,23 +170,34 @@ export class FoundryStage {
       const rate = state.pourRate;
       const splashProb = rate > 0.72 ? 0.85 : 0.35;
       if (Math.random() < splashProb) {
+        const isGlowing = state.tempC >= 460;
         const bb = tempToBlackbody(Math.max(state.tempC, 950));
+        const base = state.metal.finishes.polished.highlight;
+        const splashColor = isGlowing
+          ? `rgb(${bb.r}, ${bb.g}, ${bb.b})`
+          : `rgb(${base[0]}, ${base[1]}, ${base[2]})`;
         this.spawnSpark(
           432 + (Math.random() - 0.5) * 16,
           215 + (1 - state.moldFill) * 160,
           (Math.random() - 0.5) * (90 + rate * 170),
           -50 - Math.random() * (80 + rate * 130),
-          `rgb(${bb.r}, ${bb.g}, ${bb.b})`,
+          splashColor,
           2 + Math.random() * 1.8
         );
       }
-      if (Math.random() < 0.18) {
+      if (state.tempC >= 380 && Math.random() < 0.18) {
         this.spawnSteam(432 + (Math.random() - 0.5) * 40, 195, 0.6);
       }
     }
 
     if (state.stage === 'cool') {
-      if (state.coolingMode === 'quench' && state.tempC > 110 && Math.random() < 0.7) {
+      if (state.metal.isCryogenic) {
+        // クライオ冷却時は極低温の白い冷気ミストが立ち昇る
+        const mistProb = state.coolingMode === 'quench' ? 0.65 : 0.25;
+        if (Math.random() < mistProb) {
+          this.spawnSteam(380 + (Math.random() - 0.5) * 200, 290 + (Math.random() - 0.5) * 90, state.coolingMode === 'quench' ? 1.15 : 0.55);
+        }
+      } else if (state.coolingMode === 'quench' && state.tempC > 110 && Math.random() < 0.7) {
         this.spawnSteam(380 + (Math.random() - 0.5) * 180, 255 + (Math.random() - 0.5) * 80, 1.25);
       } else if (state.tempC > 260 && Math.random() < 0.12) {
         this.spawnSteam(380 + (Math.random() - 0.5) * 130, 220, 0.45);
@@ -543,7 +554,7 @@ export class FoundryStage {
       // 1. 融解した溶湯プール (meltProgress または低融点成分の先行融解に応じて上昇)
       const comps = metal.components && metal.components.length ? metal.components : [{ metal, fraction: 1 }];
       let partialAlloyPool = 0;
-      if (metal.isAlloy && state.tempC > 380) {
+      if (metal.isAlloy) {
         comps.forEach((c) => {
           if (state.tempC >= c.metal.meltingPoint) {
             const excess = Math.min(1, (state.tempC - c.metal.meltingPoint) / 140);
@@ -557,8 +568,8 @@ export class FoundryStage {
         const poolH = 14 + visualMelt * 74;
         const poolY = cy + 56 - poolH;
         const base = metal.finishes.polished.base;
-        // 低温金属(亜鉛420℃)でも溶湯らしく輝かせる
-        const glowAmt = Math.max(0.28, bb.a);
+        // 低温金属(水銀・錫・鉛)は金属本来の鏡面液体色、460°C以上は黒体放射の赤熱・白熱へ滑らかに遷移
+        const glowAmt = state.tempC < 450 ? 0 : Math.max(0.28, bb.a);
         const mr = Math.round(base[0] * (1 - glowAmt * 0.72) + Math.max(bb.r, 235) * glowAmt);
         const mg = Math.round(base[1] * (1 - glowAmt * 0.72) + Math.max(bb.g, 130) * glowAmt);
         const mb = Math.round(base[2] * (1 - glowAmt * 0.72) + Math.max(bb.b, 35) * glowAmt);
@@ -748,8 +759,17 @@ export class FoundryStage {
 
   // ==================== STAGE 3: 金型への注湯 ====================
   drawPourScene(ctx, state, time) {
+    const isGlowing = state.tempC >= 460;
     const bb = tempToBlackbody(Math.max(state.tempC, 650));
     const metal = state.metal;
+    const baseRgb = metal.finishes.polished.base;
+    const hiRgb = metal.finishes.polished.highlight;
+    const streamR = isGlowing ? bb.r : baseRgb[0];
+    const streamG = isGlowing ? bb.g : baseRgb[1];
+    const streamB = isGlowing ? bb.b : baseRgb[2];
+    const coreColor = isGlowing
+      ? 'rgba(255, 250, 224, 0.92)'
+      : `rgba(${hiRgb[0]}, ${hiRgb[1]}, ${hiRgb[2]}, 0.95)`;
     const tilt = state.pourTilt; // 0..1
     const moldCx = 445;
     const moldCy = 315;
@@ -816,9 +836,9 @@ export class FoundryStage {
       const streamW = 4 + state.pourRate * 10;
       const surfaceY = moldCy + moldR - state.moldFill * moldR * 2;
       ctx.save();
-      ctx.shadowColor = `rgba(${bb.r}, ${bb.g}, ${bb.b}, 0.9)`;
-      ctx.shadowBlur = 14;
-      ctx.strokeStyle = `rgb(${Math.min(255, bb.r + 30)}, ${Math.min(255, bb.g + 35)}, ${Math.min(255, bb.b + 25)})`;
+      ctx.shadowColor = `rgba(${streamR}, ${streamG}, ${streamB}, ${isGlowing ? 0.9 : 0.65})`;
+      ctx.shadowBlur = isGlowing ? 14 : 8;
+      ctx.strokeStyle = `rgb(${Math.min(255, streamR + 30)}, ${Math.min(255, streamG + 35)}, ${Math.min(255, streamB + 25)})`;
       ctx.lineWidth = streamW;
       ctx.lineCap = 'round';
       ctx.beginPath();
@@ -848,10 +868,10 @@ export class FoundryStage {
       const streamWidth = 5 + state.pourRate * 11;
 
       ctx.save();
-      ctx.shadowColor = `rgba(${bb.r}, ${bb.g}, ${bb.b}, 0.95)`;
-      ctx.shadowBlur = 18;
+      ctx.shadowColor = `rgba(${streamR}, ${streamG}, ${streamB}, ${isGlowing ? 0.95 : 0.7})`;
+      ctx.shadowBlur = isGlowing ? 18 : 10;
       // 外側グロー
-      ctx.strokeStyle = `rgba(${bb.r}, ${bb.g}, ${bb.b}, 0.85)`;
+      ctx.strokeStyle = `rgba(${streamR}, ${streamG}, ${streamB}, 0.88)`;
       ctx.lineWidth = streamWidth + 5;
       ctx.lineCap = 'round';
       ctx.beginPath();
@@ -859,8 +879,8 @@ export class FoundryStage {
       ctx.quadraticCurveTo(sx + (targetX - sx) * 0.65, sy - 6, targetX, targetY);
       ctx.stroke();
 
-      // 白熱コア
-      ctx.strokeStyle = 'rgba(255, 250, 224, 0.92)';
+      // 鏡面・白熱コア
+      ctx.strokeStyle = coreColor;
       ctx.lineWidth = Math.max(2.5, streamWidth * 0.45);
       ctx.beginPath();
       ctx.moveTo(sx, sy);
@@ -895,7 +915,7 @@ export class FoundryStage {
     cg.addColorStop(1, '#22252e');
     ctx.fillStyle = cg;
     ctx.fill();
-    ctx.strokeStyle = `rgba(${bb.r}, ${bb.g}, ${bb.b}, 0.45)`;
+    ctx.strokeStyle = isGlowing ? `rgba(${bb.r}, ${bb.g}, ${bb.b}, 0.45)` : 'rgba(203, 213, 225, 0.35)';
     ctx.lineWidth = 2;
     ctx.stroke();
 
@@ -913,7 +933,9 @@ export class FoundryStage {
     // 水平を保つように逆回転して溶湯面を描画
     ctx.rotate(-angle);
     const liqY = 38 - remain * 70;
-    ctx.fillStyle = `rgb(${Math.max(230, bb.r)}, ${Math.max(125, bb.g)}, ${Math.max(30, bb.b)})`;
+    ctx.fillStyle = isGlowing
+      ? `rgb(${Math.max(230, bb.r)}, ${Math.max(125, bb.g)}, ${Math.max(30, bb.b)})`
+      : `rgb(${baseRgb[0]}, ${baseRgb[1]}, ${baseRgb[2]})`;
     ctx.fillRect(-90, liqY, 180, 140);
     ctx.restore();
 
@@ -974,16 +996,23 @@ export class FoundryStage {
     const cy = 258;
     const R = 136;
     const metal = state.metal;
+    const isCryo = Boolean(metal.isCryogenic);
+    const demoldTemp = getDemoldTemp(metal);
     const bb = tempToBlackbody(state.tempC);
 
-    // 冷却槽（水冷時は青い冷却水トレイ）
-    if (state.coolingMode === 'quench') {
+    // 冷却槽（水冷時は青い冷却水トレイ、クライオ時は液体窒素／ドライアイス低温槽）
+    if (state.coolingMode === 'quench' || isCryo) {
       const waterGrad = ctx.createLinearGradient(0, 392, 0, 446);
-      waterGrad.addColorStop(0, 'rgba(38, 146, 214, 0.45)');
-      waterGrad.addColorStop(1, 'rgba(14, 68, 118, 0.75)');
+      if (isCryo) {
+        waterGrad.addColorStop(0, state.coolingMode === 'quench' ? 'rgba(125, 211, 252, 0.55)' : 'rgba(186, 230, 253, 0.35)');
+        waterGrad.addColorStop(1, 'rgba(12, 74, 110, 0.85)');
+      } else {
+        waterGrad.addColorStop(0, 'rgba(38, 146, 214, 0.45)');
+        waterGrad.addColorStop(1, 'rgba(14, 68, 118, 0.75)');
+      }
       ctx.fillStyle = waterGrad;
       ctx.fillRect(150, 396, 460, 50);
-      ctx.strokeStyle = 'rgba(125, 211, 252, 0.55)';
+      ctx.strokeStyle = isCryo ? 'rgba(224, 242, 254, 0.75)' : 'rgba(125, 211, 252, 0.55)';
       ctx.lineWidth = 2;
       ctx.beginPath();
       for (let x = 150; x <= 610; x += 12) {
@@ -996,14 +1025,14 @@ export class FoundryStage {
 
     // 精密金型ハウジング
     const housingGrad = ctx.createLinearGradient(cx - 180, cy - 175, cx + 180, cy + 175);
-    housingGrad.addColorStop(0, '#3a4252');
-    housingGrad.addColorStop(0.5, '#252b36');
+    housingGrad.addColorStop(0, isCryo ? '#384b61' : '#3a4252');
+    housingGrad.addColorStop(0.5, isCryo ? '#223042' : '#252b36');
     housingGrad.addColorStop(1, '#1a1f28');
     ctx.fillStyle = housingGrad;
     ctx.beginPath();
     ctx.roundRect(cx - 176, cy - 172, 352, 344, 18);
     ctx.fill();
-    ctx.strokeStyle = state.coolingMode === 'quench' ? '#38bdf8' : '#525e75';
+    ctx.strokeStyle = isCryo ? '#7dd3fc' : state.coolingMode === 'quench' ? '#38bdf8' : '#525e75';
     ctx.lineWidth = 2.5;
     ctx.stroke();
 
@@ -1037,11 +1066,17 @@ export class FoundryStage {
     ctx.arc(cx, cy, R + 6, 0, Math.PI * 2);
     ctx.fill();
 
-    // 赤熱の外部グロー
+    // 赤熱の外部グロー（クライオ低温時は氷青グロー）
     if (bb.a > 0.05) {
       ctx.save();
       ctx.shadowColor = `rgba(${bb.r}, ${bb.g}, ${bb.b}, ${(bb.a * 0.9).toFixed(2)})`;
       ctx.shadowBlur = 28;
+      ctx.drawImage(medalImg, cx - R, cy - R, R * 2, R * 2);
+      ctx.restore();
+    } else if (isCryo && state.tempC < 0) {
+      ctx.save();
+      ctx.shadowColor = 'rgba(125, 211, 252, 0.72)';
+      ctx.shadowBlur = 24;
       ctx.drawImage(medalImg, cx - R, cy - R, R * 2, R * 2);
       ctx.restore();
     } else {
@@ -1052,7 +1087,7 @@ export class FoundryStage {
     const nearFreeze = Math.abs(state.tempC - metal.meltingPoint) < 85 && state.solidProgress > 0 && state.solidProgress < 1;
     if (nearFreeze) {
       ctx.save();
-      ctx.strokeStyle = 'rgba(255, 240, 180, 0.55)';
+      ctx.strokeStyle = isCryo ? 'rgba(186, 230, 253, 0.75)' : 'rgba(255, 240, 180, 0.55)';
       ctx.lineWidth = 3;
       const ringR = R * (1 - state.solidProgress * 0.85);
       ctx.beginPath();
@@ -1064,22 +1099,28 @@ export class FoundryStage {
     // 上部ステータスオーバーレイ
     ctx.fillStyle = 'rgba(13, 17, 24, 0.84)';
     ctx.beginPath();
-    ctx.roundRect(cx - 150, 20, 300, 44, 22);
+    ctx.roundRect(cx - 155, 20, 310, 44, 22);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+    ctx.strokeStyle = isCryo ? 'rgba(125, 211, 252, 0.35)' : 'rgba(255,255,255,0.14)';
     ctx.lineWidth = 1.2;
     ctx.stroke();
 
     const phaseText =
       state.tempC > metal.meltingPoint + 15
-        ? '液相冷却中'
+        ? isCryo
+          ? 'クライオ予冷中'
+          : '液相冷却中'
         : state.solidProgress < 1
-        ? `凝固・結晶化中 (${Math.round(state.solidProgress * 100)}%)`
-        : state.tempC > 85
-        ? '固相冷却中（まもなく脱型可能）'
+        ? `${isCryo ? '凍結・結晶化中' : '凝固・結晶化中'} (${Math.round(state.solidProgress * 100)}%)`
+        : state.tempC > demoldTemp
+        ? isCryo
+          ? '極低温安定化中（まもなく脱型可能）'
+          : '固相冷却中（まもなく脱型可能）'
+        : isCryo
+        ? '凍結完了！脱型できます'
         : '硬化完了！脱型できます';
 
-    ctx.fillStyle = state.tempC <= 85 ? '#4ade80' : '#f8fafc';
+    ctx.fillStyle = state.tempC <= demoldTemp && state.solidProgress >= 1 ? '#4ade80' : '#f8fafc';
     ctx.font = '700 13px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';

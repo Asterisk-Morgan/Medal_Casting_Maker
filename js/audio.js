@@ -181,13 +181,24 @@ class FoundryAudio {
     if (!ctx) return;
     const now = ctx.currentTime;
     const baseMap = {
+      mercury: 987.77,
+      tin: 554.37,
+      lead: 311.13,
       zinc: 523.25,
       aluminum: 659.25,
       silver: 783.99,
       gold: 587.33,
       copper: 493.88,
+      manganese: 440.0,
+      nickel: 698.46,
+      cobalt: 622.25,
       iron: 392.0,
       titanium: 880.0,
+      zirconium: 739.99,
+      chromium: 830.61,
+      vanadium: 587.33,
+      molybdenum: 415.3,
+      tantalum: 349.23,
       tungsten: 329.63,
     };
     const root = baseMap[metalId] || 622.25;

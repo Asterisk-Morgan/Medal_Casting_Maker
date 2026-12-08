@@ -94,7 +94,7 @@
           </div>
 
           <p class="panel-desc" id="select-desc">
-            8種類の金属から選び、溶鉱炉の坩堝へ投入します。タングステン（3422°C）選択時はプラズマアーク超高温炉が自動稼働します。
+            19種類の金属から選び、坩堝へ投入します。超高温金属はプラズマアーク炉、水銀（-39°C）は液体窒素クライオ冷凍が自動稼働します。
           </p>
 
           <div class="metal-grid" id="metal-grid"></div>
@@ -117,6 +117,7 @@
                   <span class="difficulty-tag" id="detail-diff">中級</span>
                   <span class="formula-tag hidden" id="detail-formula">Cu 70% + Zn 30%</span>
                   <span class="plasma-tag hidden" id="detail-plasma">⚡ プラズマアーク炉 3900°C</span>
+                  <span class="cryo-tag hidden" id="detail-cryo">❄️ クライオ冷凍 -196°C</span>
                 </div>
               </div>
               <div class="design-ref">
@@ -262,23 +263,23 @@
             <span class="step-tag">STEP 4</span>
             <h2>金型内で冷却・硬化させる</h2>
           </div>
-          <p class="panel-desc">
+          <p class="panel-desc" id="cool-desc">
             溶湯が凝固点を下回ると結晶化・硬化が始まります。85°C以下まで冷却すると安全に脱型できます。
           </p>
 
           <div class="cooling-methods">
             <button id="btn-cool-air" class="method-card active">
-              <div class="method-icon">🌬️</div>
+              <div class="method-icon" id="cool-air-icon">🌬️</div>
               <div>
-                <strong>自然空冷（徐冷）</strong>
-                <small>歪みが少なく安定した結晶組織に硬化</small>
+                <strong id="cool-air-title">自然空冷（徐冷）</strong>
+                <small id="cool-air-desc">歪みが少なく安定した結晶組織に硬化</small>
               </div>
             </button>
             <button id="btn-cool-quench" class="method-card">
-              <div class="method-icon">💧</div>
+              <div class="method-icon" id="cool-quench-icon">💧</div>
               <div>
-                <strong>水冷クエンチ（急冷）</strong>
-                <small>激しい蒸気とともに一気に硬化・高硬度化</small>
+                <strong id="cool-quench-title">水冷クエンチ（急冷）</strong>
+                <small id="cool-quench-desc">激しい蒸気とともに一気に硬化・高硬度化</small>
               </div>
             </button>
           </div>
@@ -361,7 +362,7 @@
           <p class="gallery-sub">これまでに鋳造したメダルが自動で保存されます（クリックで鑑賞・比較）</p>
         </div>
         <div class="gallery-progress">
-          <span id="gallery-count">鋳造済み金属: 0 / 7種</span>
+          <span id="gallery-count">鋳造済み金属: 0 / 19種</span>
           <button id="btn-clear-gallery" class="btn-ghost-sm">履歴クリア</button>
         </div>
       </div>

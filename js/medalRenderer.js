@@ -483,9 +483,12 @@ export function drawMoldCavityEmblem(ctx, cx, cy, radius, {
     drawMedalEmblemGeometry(ctx, size, 0.92);
     ctx.restore();
 
-    // 液面の白熱メニスカス（注湯中のみ）
-    if (fillRatio < 0.99 && isMolten && tempC > 430) {
-      ctx.strokeStyle = `rgba(255, 248, 210, ${(0.5 + bb.a * 0.5).toFixed(2)})`;
+    // 液面のメニスカス（注湯中のみ：高温時は白熱、低温液体金属は銀白鏡面ハイライト）
+    if (fillRatio < 0.99 && isMolten) {
+      ctx.strokeStyle =
+        tempC > 430
+          ? `rgba(255, 248, 210, ${(0.5 + bb.a * 0.5).toFixed(2)})`
+          : 'rgba(240, 248, 255, 0.78)';
       ctx.lineWidth = 3;
       ctx.beginPath();
       for (let x = 0; x <= size; x += 8) {

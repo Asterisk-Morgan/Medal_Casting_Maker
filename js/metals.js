@@ -1,7 +1,150 @@
-// 金属マスタデータ・タングステン対応・合金合成エンジン・黒体放射カラー計算
+// 金属マスタデータ（19種類）・クライオ＆プラズマアーク超高温対応・合金合成エンジン・黒体放射カラー計算
 export const MEDAL_VOLUME_CM3 = 18.0; // 直径約60mm・厚さ約6.4mm相当のメダル体積
 
 export const METALS = [
+  {
+    id: 'mercury',
+    name: '水銀',
+    en: 'Mercury',
+    symbol: 'Hg',
+    atomicNumber: 80,
+    meltingPoint: -39,
+    optimalMin: -15,
+    optimalMax: 35,
+    overheatTemp: 120,
+    boilingPoint: 357,
+    density: 13.53,
+    latentHeatSec: 2.2,
+    heatGainMult: 1.25,
+    coolingRate: 1.22,
+    maxFurnaceTemp: 400,
+    minDisplayTemp: -200,
+    isCryogenic: true,
+    requiresShield: false,
+    difficulty: '特殊',
+    badgeColor: '#dce6f2',
+    description: '融点-39°C、常温で唯一の液体金属。加熱不要のまま金型へ注湯し、ドライアイス(-78°C)や液体窒素(-196°C)のクライオ冷却で凍結させて鏡面の銀メダルに固めます。',
+    finishes: {
+      raw: {
+        base: [194, 206, 218],
+        highlight: [248, 252, 255],
+        shadow: [90, 102, 118],
+        rim: [216, 226, 238],
+        roughness: 0.16,
+        specular: 0.92,
+      },
+      polished: {
+        base: [218, 228, 240],
+        highlight: [255, 255, 255],
+        shadow: [108, 122, 142],
+        rim: [238, 246, 255],
+        roughness: 0.05,
+        specular: 1.0,
+      },
+      antiqued: {
+        base: [152, 174, 198],
+        highlight: [236, 248, 255],
+        shadow: [62, 82, 108],
+        rim: [192, 214, 236],
+        roughness: 0.24,
+        specular: 0.84,
+      },
+    },
+  },
+  {
+    id: 'tin',
+    name: '錫',
+    en: 'Tin',
+    symbol: 'Sn',
+    atomicNumber: 50,
+    meltingPoint: 232,
+    optimalMin: 260,
+    optimalMax: 320,
+    overheatTemp: 450,
+    boilingPoint: 2602,
+    density: 7.31,
+    latentHeatSec: 2.6,
+    heatGainMult: 1.22,
+    coolingRate: 1.24,
+    maxFurnaceTemp: 1950,
+    requiresShield: false,
+    difficulty: '初級',
+    badgeColor: '#cfd8df',
+    description: '232°Cの超低温で滑らかに融解する白銀の伝統金属。酒器やピューター工芸にも愛される穏やかな光沢を持ち、銅と混ぜれば名門の青銅（ブロンズ）になります。',
+    finishes: {
+      raw: {
+        base: [176, 184, 190],
+        highlight: [236, 240, 244],
+        shadow: [80, 86, 94],
+        rim: [198, 206, 212],
+        roughness: 0.34,
+        specular: 0.68,
+      },
+      polished: {
+        base: [204, 212, 218],
+        highlight: [252, 254, 255],
+        shadow: [98, 106, 114],
+        rim: [226, 232, 238],
+        roughness: 0.13,
+        specular: 0.92,
+      },
+      antiqued: {
+        base: [128, 134, 140],
+        highlight: [208, 214, 220],
+        shadow: [44, 48, 54],
+        rim: [160, 166, 174],
+        roughness: 0.34,
+        specular: 0.65,
+      },
+    },
+  },
+  {
+    id: 'lead',
+    name: '鉛',
+    en: 'Lead',
+    symbol: 'Pb',
+    atomicNumber: 82,
+    meltingPoint: 327,
+    optimalMin: 360,
+    optimalMax: 425,
+    overheatTemp: 550,
+    boilingPoint: 1749,
+    density: 11.34,
+    latentHeatSec: 2.8,
+    heatGainMult: 1.2,
+    coolingRate: 1.18,
+    maxFurnaceTemp: 1950,
+    requiresShield: false,
+    difficulty: '初級',
+    badgeColor: '#768291',
+    description: '327°Cで容易に融解する高比重（11.34 g/cm³）の重厚金属。手にずっしりと伝わる質量と青灰色の落ち着いた渋い質感が特徴。錫と合わせるとはんだ合金になります。',
+    finishes: {
+      raw: {
+        base: [104, 112, 124],
+        highlight: [166, 176, 190],
+        shadow: [38, 42, 50],
+        rim: [128, 136, 150],
+        roughness: 0.48,
+        specular: 0.48,
+      },
+      polished: {
+        base: [130, 140, 154],
+        highlight: [212, 222, 236],
+        shadow: [50, 56, 68],
+        rim: [158, 168, 184],
+        roughness: 0.24,
+        specular: 0.76,
+      },
+      antiqued: {
+        base: [74, 80, 92],
+        highlight: [148, 158, 172],
+        shadow: [22, 26, 34],
+        rim: [102, 110, 124],
+        roughness: 0.44,
+        specular: 0.52,
+      },
+    },
+  },
   {
     id: 'zinc',
     name: '亜鉛',
@@ -209,7 +352,7 @@ export const METALS = [
     requiresShield: false,
     difficulty: '中級',
     badgeColor: '#d97b4c',
-    description: '1085°Cで融解する赤銅色の伝統金属。亜鉛と混ぜれば真鍮、金と混ぜればピンクゴールドなど、合金づくりの要となる万能金属です。',
+    description: '1085°Cで融解する赤銅色の伝統金属。錫で青銅、亜鉛で真鍮、ニッケルで白銅、金でピンクゴールドと、あらゆる名門合金の要となる万能金属です。',
     finishes: {
       raw: {
         base: [186, 108, 72],
@@ -234,6 +377,147 @@ export const METALS = [
         rim: [168, 98, 68],
         roughness: 0.32,
         specular: 0.68,
+      },
+    },
+  },
+  {
+    id: 'manganese',
+    name: 'マンガン',
+    en: 'Manganese',
+    symbol: 'Mn',
+    atomicNumber: 25,
+    meltingPoint: 1246,
+    optimalMin: 1295,
+    optimalMax: 1380,
+    overheatTemp: 1520,
+    boilingPoint: 2061,
+    density: 7.44,
+    latentHeatSec: 4.7,
+    heatGainMult: 0.94,
+    coolingRate: 0.96,
+    maxFurnaceTemp: 1950,
+    requiresShield: false,
+    difficulty: '上級',
+    badgeColor: '#a69ba8',
+    description: '1246°Cで融解する硬質な銀灰色の遷移金属。ほのかに紫灰・赤みを帯びた独特の金属光沢を持ち、鉄に加えると極めて強靭な高マンガン鋼となります。',
+    finishes: {
+      raw: {
+        base: [134, 124, 136],
+        highlight: [206, 196, 210],
+        shadow: [50, 44, 54],
+        rim: [162, 152, 166],
+        roughness: 0.40,
+        specular: 0.64,
+      },
+      polished: {
+        base: [164, 152, 168],
+        highlight: [242, 234, 246],
+        shadow: [64, 56, 70],
+        rim: [194, 182, 200],
+        roughness: 0.16,
+        specular: 0.88,
+      },
+      antiqued: {
+        base: [96, 86, 100],
+        highlight: [176, 164, 184],
+        shadow: [30, 26, 36],
+        rim: [128, 116, 136],
+        roughness: 0.36,
+        specular: 0.66,
+      },
+    },
+  },
+  {
+    id: 'nickel',
+    name: 'ニッケル',
+    en: 'Nickel',
+    symbol: 'Ni',
+    atomicNumber: 28,
+    meltingPoint: 1455,
+    optimalMin: 1505,
+    optimalMax: 1590,
+    overheatTemp: 1720,
+    boilingPoint: 2913,
+    density: 8.91,
+    latentHeatSec: 5.0,
+    heatGainMult: 0.93,
+    coolingRate: 1.02,
+    maxFurnaceTemp: 1950,
+    requiresShield: false,
+    difficulty: '上級',
+    badgeColor: '#d4cfc0',
+    description: '1455°Cで融解する耐食性・耐熱性に優れた硬貨の主役金属。かすかに淡い金色味を帯びた気品ある銀光沢。ステンレス鋼・白銅・形状記憶合金の要です。',
+    finishes: {
+      raw: {
+        base: [178, 174, 162],
+        highlight: [240, 236, 224],
+        shadow: [78, 74, 66],
+        rim: [204, 198, 186],
+        roughness: 0.30,
+        specular: 0.76,
+      },
+      polished: {
+        base: [206, 202, 188],
+        highlight: [255, 252, 242],
+        shadow: [96, 92, 82],
+        rim: [232, 226, 212],
+        roughness: 0.10,
+        specular: 0.96,
+      },
+      antiqued: {
+        base: [134, 130, 118],
+        highlight: [216, 210, 196],
+        shadow: [44, 42, 36],
+        rim: [168, 162, 148],
+        roughness: 0.28,
+        specular: 0.74,
+      },
+    },
+  },
+  {
+    id: 'cobalt',
+    name: 'コバルト',
+    en: 'Cobalt',
+    symbol: 'Co',
+    atomicNumber: 27,
+    meltingPoint: 1495,
+    optimalMin: 1545,
+    optimalMax: 1630,
+    overheatTemp: 1760,
+    boilingPoint: 2927,
+    density: 8.90,
+    latentHeatSec: 5.1,
+    heatGainMult: 0.92,
+    coolingRate: 0.95,
+    maxFurnaceTemp: 1950,
+    requiresShield: false,
+    difficulty: '上級',
+    badgeColor: '#8ba4c8',
+    description: '1495°Cで融解する強磁性の耐熱レアメタル。クールな青みを秘めた鋭い鋼銀色に輝き、クロムやモリブデンと合わせると最高級の耐熱超合金になります。',
+    finishes: {
+      raw: {
+        base: [128, 144, 168],
+        highlight: [204, 218, 238],
+        shadow: [44, 54, 72],
+        rim: [158, 174, 198],
+        roughness: 0.34,
+        specular: 0.72,
+      },
+      polished: {
+        base: [158, 176, 204],
+        highlight: [238, 246, 255],
+        shadow: [58, 72, 96],
+        rim: [192, 210, 236],
+        roughness: 0.11,
+        specular: 0.95,
+      },
+      antiqued: {
+        base: [82, 102, 138],
+        highlight: [182, 204, 238],
+        shadow: [24, 34, 56],
+        rim: [118, 142, 182],
+        roughness: 0.28,
+        specular: 0.78,
       },
     },
   },
@@ -333,6 +617,248 @@ export const METALS = [
     },
   },
   {
+    id: 'zirconium',
+    name: 'ジルコニウム',
+    en: 'Zirconium',
+    symbol: 'Zr',
+    atomicNumber: 40,
+    meltingPoint: 1855,
+    optimalMin: 1905,
+    optimalMax: 2010,
+    overheatTemp: 2150,
+    boilingPoint: 4409,
+    density: 6.52,
+    latentHeatSec: 5.9,
+    heatGainMult: 0.87,
+    coolingRate: 0.76,
+    maxFurnaceTemp: 3900,
+    isUltraHighTemp: true,
+    requiresShield: true,
+    difficulty: '特級',
+    badgeColor: '#98a6b5',
+    description: '1855°Cの高融点と卓越した耐食性を誇るチタン族レアメタル。プラズマアーク炉＆Arシールド推奨。焼き入れ仕上げでは神秘的な黒青の干渉光沢が現れます。',
+    finishes: {
+      raw: {
+        base: [138, 148, 160],
+        highlight: [212, 222, 234],
+        shadow: [48, 56, 68],
+        rim: [166, 176, 190],
+        roughness: 0.36,
+        specular: 0.70,
+      },
+      polished: {
+        base: [168, 178, 192],
+        highlight: [244, 250, 255],
+        shadow: [64, 72, 86],
+        rim: [198, 208, 222],
+        roughness: 0.12,
+        specular: 0.94,
+      },
+      antiqued: {
+        base: [66, 76, 102],
+        highlight: [174, 196, 238],
+        shadow: [18, 22, 36],
+        rim: [108, 126, 168],
+        roughness: 0.18,
+        specular: 0.92,
+        iridescent: true,
+      },
+    },
+  },
+  {
+    id: 'chromium',
+    name: 'クロム',
+    en: 'Chromium',
+    symbol: 'Cr',
+    atomicNumber: 24,
+    meltingPoint: 1907,
+    optimalMin: 1960,
+    optimalMax: 2065,
+    overheatTemp: 2200,
+    boilingPoint: 2671,
+    density: 7.19,
+    latentHeatSec: 6.0,
+    heatGainMult: 0.87,
+    coolingRate: 0.86,
+    maxFurnaceTemp: 3900,
+    isUltraHighTemp: true,
+    requiresShield: true,
+    difficulty: '特級',
+    badgeColor: '#c9dcf0',
+    description: '1907°Cの高融点と全純金属トップクラスの硬度を誇る金属。氷のように澄み切った青白いクローム鏡面光沢を放ち、ステンレス鋼の耐食性を生み出します。',
+    finishes: {
+      raw: {
+        base: [166, 180, 196],
+        highlight: [238, 246, 255],
+        shadow: [66, 78, 92],
+        rim: [196, 210, 226],
+        roughness: 0.26,
+        specular: 0.82,
+      },
+      polished: {
+        base: [200, 216, 234],
+        highlight: [255, 255, 255],
+        shadow: [84, 98, 118],
+        rim: [232, 244, 255],
+        roughness: 0.06,
+        specular: 1.0,
+      },
+      antiqued: {
+        base: [118, 134, 154],
+        highlight: [222, 236, 252],
+        shadow: [36, 46, 60],
+        rim: [158, 176, 198],
+        roughness: 0.22,
+        specular: 0.86,
+      },
+    },
+  },
+  {
+    id: 'vanadium',
+    name: 'バナジウム',
+    en: 'Vanadium',
+    symbol: 'V',
+    atomicNumber: 23,
+    meltingPoint: 1910,
+    optimalMin: 1965,
+    optimalMax: 2070,
+    overheatTemp: 2210,
+    boilingPoint: 3407,
+    density: 6.11,
+    latentHeatSec: 6.0,
+    heatGainMult: 0.86,
+    coolingRate: 0.82,
+    maxFurnaceTemp: 3900,
+    isUltraHighTemp: true,
+    requiresShield: true,
+    difficulty: '特級',
+    badgeColor: '#9fb4c7',
+    description: '1910°Cの難融金属。鉄に少量加えるだけで強靭な工具鋼・クロムバナジウム鋼を生み、チタンと合わせれば航空機合金に。洗練された青銀色に輝きます。',
+    finishes: {
+      raw: {
+        base: [134, 150, 166],
+        highlight: [210, 224, 238],
+        shadow: [48, 58, 72],
+        rim: [164, 180, 196],
+        roughness: 0.34,
+        specular: 0.72,
+      },
+      polished: {
+        base: [166, 184, 202],
+        highlight: [244, 250, 255],
+        shadow: [62, 74, 90],
+        rim: [198, 214, 232],
+        roughness: 0.12,
+        specular: 0.94,
+      },
+      antiqued: {
+        base: [96, 112, 132],
+        highlight: [188, 206, 226],
+        shadow: [30, 38, 50],
+        rim: [132, 150, 172],
+        roughness: 0.28,
+        specular: 0.76,
+      },
+    },
+  },
+  {
+    id: 'molybdenum',
+    name: 'モリブデン',
+    en: 'Molybdenum',
+    symbol: 'Mo',
+    atomicNumber: 42,
+    meltingPoint: 2623,
+    optimalMin: 2685,
+    optimalMax: 2810,
+    overheatTemp: 2950,
+    boilingPoint: 4639,
+    density: 10.28,
+    latentHeatSec: 6.3,
+    heatGainMult: 0.85,
+    coolingRate: 0.92,
+    maxFurnaceTemp: 3900,
+    isUltraHighTemp: true,
+    requiresShield: true,
+    difficulty: '極級',
+    badgeColor: '#8d99a8',
+    description: '2623°Cの超高融点を誇る高融点希少金属（リフラクトリーメタル）。プラズマアーク炉＆Arシールド必須。引き締まった硬質な銀灰光沢と高い耐熱強度を持ちます。',
+    finishes: {
+      raw: {
+        base: [116, 124, 136],
+        highlight: [194, 204, 218],
+        shadow: [38, 42, 52],
+        rim: [146, 156, 170],
+        roughness: 0.36,
+        specular: 0.72,
+      },
+      polished: {
+        base: [152, 162, 176],
+        highlight: [240, 246, 255],
+        shadow: [54, 60, 72],
+        rim: [186, 196, 212],
+        roughness: 0.11,
+        specular: 0.96,
+      },
+      antiqued: {
+        base: [82, 88, 102],
+        highlight: [176, 188, 208],
+        shadow: [24, 28, 38],
+        rim: [116, 126, 144],
+        roughness: 0.28,
+        specular: 0.78,
+      },
+    },
+  },
+  {
+    id: 'tantalum',
+    name: 'タンタル',
+    en: 'Tantalum',
+    symbol: 'Ta',
+    atomicNumber: 73,
+    meltingPoint: 3017,
+    optimalMin: 3080,
+    optimalMax: 3215,
+    overheatTemp: 3360,
+    boilingPoint: 5458,
+    density: 16.69,
+    latentHeatSec: 6.5,
+    heatGainMult: 0.84,
+    coolingRate: 0.84,
+    maxFurnaceTemp: 3900,
+    isUltraHighTemp: true,
+    requiresShield: true,
+    difficulty: '極級',
+    badgeColor: '#6f7e96',
+    description: '3017°Cというタングステンに次ぐ超絶融点と16.69 g/cm³の超比重・王水にも耐える最強の耐食性を誇る青灰希少金属。焼き入れで深遠な青紫の干渉色が浮かびます。',
+    finishes: {
+      raw: {
+        base: [94, 106, 124],
+        highlight: [176, 190, 212],
+        shadow: [28, 34, 46],
+        rim: [126, 140, 162],
+        roughness: 0.36,
+        specular: 0.70,
+      },
+      polished: {
+        base: [126, 140, 162],
+        highlight: [232, 242, 255],
+        shadow: [40, 48, 64],
+        rim: [162, 178, 204],
+        roughness: 0.10,
+        specular: 0.96,
+      },
+      antiqued: {
+        base: [74, 88, 134],
+        highlight: [188, 208, 255],
+        shadow: [22, 26, 56],
+        rim: [116, 130, 186],
+        roughness: 0.18,
+        specular: 0.92,
+        iridescent: true,
+      },
+    },
+  },
+  {
     id: 'tungsten',
     name: 'タングステン',
     en: 'Tungsten',
@@ -385,12 +911,40 @@ export const METALS = [
 // ワンクリックで試せる実在の名門合金プリセット
 export const ALLOY_PRESETS = [
   {
+    id: 'bronze',
+    label: '青銅（ブロンズ）',
+    formula: 'Cu 88% + Sn 12%',
+    recipe: [
+      { id: 'copper', ratio: 88 },
+      { id: 'tin', ratio: 12 },
+    ],
+  },
+  {
     id: 'brass',
     label: '真鍮（黄銅）',
     formula: 'Cu 70% + Zn 30%',
     recipe: [
       { id: 'copper', ratio: 70 },
       { id: 'zinc', ratio: 30 },
+    ],
+  },
+  {
+    id: 'stainless_304',
+    label: 'ステンレス鋼',
+    formula: 'Fe 74% + Cr 18% + Ni 8%',
+    recipe: [
+      { id: 'iron', ratio: 74 },
+      { id: 'chromium', ratio: 18 },
+      { id: 'nickel', ratio: 8 },
+    ],
+  },
+  {
+    id: 'cupronickel',
+    label: '白銅（硬貨合金）',
+    formula: 'Cu 75% + Ni 25%',
+    recipe: [
+      { id: 'copper', ratio: 75 },
+      { id: 'nickel', ratio: 25 },
     ],
   },
   {
@@ -413,7 +967,7 @@ export const ALLOY_PRESETS = [
   },
   {
     id: 'electrum',
-    label: 'エレクトラム（琥珀金）',
+    label: 'エレクトラム',
     formula: 'Au 55% + Ag 45%',
     recipe: [
       { id: 'gold', ratio: 55 },
@@ -421,12 +975,60 @@ export const ALLOY_PRESETS = [
     ],
   },
   {
-    id: 'ti_al',
-    label: 'チタンアルミナイド',
-    formula: 'Ti 60% + Al 40%',
+    id: 'nitinol',
+    label: 'ニチノール',
+    formula: 'Ni 55% + Ti 45%',
     recipe: [
-      { id: 'titanium', ratio: 60 },
-      { id: 'aluminum', ratio: 40 },
+      { id: 'nickel', ratio: 55 },
+      { id: 'titanium', ratio: 45 },
+    ],
+  },
+  {
+    id: 'chromoly',
+    label: 'クロモリ鋼',
+    formula: 'Fe 85% + Cr 10% + Mo 5%',
+    recipe: [
+      { id: 'iron', ratio: 85 },
+      { id: 'chromium', ratio: 10 },
+      { id: 'molybdenum', ratio: 5 },
+    ],
+  },
+  {
+    id: 'vitallium',
+    label: 'コバルトクロム超合金',
+    formula: 'Co 65% + Cr 28% + Mo 7%',
+    recipe: [
+      { id: 'cobalt', ratio: 65 },
+      { id: 'chromium', ratio: 28 },
+      { id: 'molybdenum', ratio: 7 },
+    ],
+  },
+  {
+    id: 'ti_6al_4v',
+    label: 'Ti-6Al-4V',
+    formula: 'Ti 88% + Al 7% + V 5%',
+    recipe: [
+      { id: 'titanium', ratio: 88 },
+      { id: 'aluminum', ratio: 7 },
+      { id: 'vanadium', ratio: 5 },
+    ],
+  },
+  {
+    id: 'solder',
+    label: 'はんだ合金',
+    formula: 'Sn 63% + Pb 37%',
+    recipe: [
+      { id: 'tin', ratio: 63 },
+      { id: 'lead', ratio: 37 },
+    ],
+  },
+  {
+    id: 'silver_amalgam',
+    label: '銀アマルガム',
+    formula: 'Ag 50% + Hg 50%',
+    recipe: [
+      { id: 'silver', ratio: 50 },
+      { id: 'mercury', ratio: 50 },
     ],
   },
   {
@@ -446,6 +1048,21 @@ export function getMetalById(id) {
 
 export function getMedalWeightGrams(material) {
   return Math.round(material.density * MEDAL_VOLUME_CM3 * 10) / 10;
+}
+
+/**
+ * 金属・合金の安全脱型温度 (°C) を返す
+ * 通常金属は 85°C、水銀などの極低温金属は融点より十分に低い凍結温度を返す
+ */
+export function getDemoldTemp(material) {
+  if (!material) return 85;
+  if (material.isCryogenic || material.meltingPoint <= 35) {
+    return Math.min(-65, Math.round(material.meltingPoint - 30));
+  }
+  if (material.meltingPoint < 130) {
+    return Math.min(85, Math.round(material.meltingPoint - 30));
+  }
+  return 85;
 }
 
 function rgbToHex([r, g, b]) {
@@ -475,6 +1092,15 @@ function matchFamousAlloy(components) {
 
   // 2元合金の代表例
   if (count === 2) {
+    if (ids.has('copper') && ids.has('tin')) {
+      return {
+        name: '青銅（ブロンズ）',
+        en: 'Bronze',
+        description: '銅と錫が融合した人類史を代表する名門鋳造合金。オリンピックの銅メダルや大仏・梵鐘にも使われる気品ある赤黄金色に仕上がります。',
+        colorTint: { base: [192, 134, 74], highlight: [252, 212, 152], shadow: [84, 50, 22], rim: [216, 158, 94] },
+        tintStrength: 0.68,
+      };
+    }
     if (ids.has('copper') && ids.has('zinc')) {
       return {
         name: '真鍮（黄銅）',
@@ -482,6 +1108,180 @@ function matchFamousAlloy(components) {
         description: '銅と亜鉛が溶け合った黄金色の伝統合金。純銅より融点が低く湯回りが良好で、アンティーク調の美しいメダルに仕上がります。',
         colorTint: { base: [212, 178, 78], highlight: [255, 240, 172], shadow: [96, 74, 22], rim: [232, 198, 96] },
         tintStrength: 0.72,
+      };
+    }
+    if (ids.has('copper') && ids.has('nickel')) {
+      return {
+        name: '白銅（キュプロニッケル）',
+        en: 'Cupronickel',
+        description: '50円・100円硬貨でおなじみの銅ニッケル合金。赤銅色が美しい銀白色へと劇的に変化し、摩耗と腐食に極めて強いメダルになります。',
+        colorTint: { base: [196, 194, 186], highlight: [250, 248, 242], shadow: [86, 84, 78], rim: [222, 220, 210] },
+        tintStrength: 0.74,
+      };
+    }
+    if (ids.has('tin') && ids.has('lead')) {
+      return {
+        name: 'はんだ合金（錫鉛共晶）',
+        en: 'Tin-Lead Solder',
+        description: '電子基板やステンドグラスを支える超低融点の錫鉛合金。驚くほど低い温度でサラサラに融け、繊細な紋様を精密に転写します。',
+        colorTint: null,
+        tintStrength: 0,
+      };
+    }
+    if (ids.has('tin') && ids.has('zinc')) {
+      return {
+        name: '鉛フリー錫亜鉛合金',
+        en: 'Sn-Zn Lead-Free Alloy',
+        description: '環境に優しい低融点の錫・亜鉛共晶合金。軽快な低温鋳造で明るい銀灰色のシャープなメダルに仕上がります。',
+        colorTint: null,
+        tintStrength: 0,
+      };
+    }
+    if (ids.has('nickel') && ids.has('titanium')) {
+      return {
+        name: 'ニチノール（形状記憶合金）',
+        en: 'Nitinol',
+        description: 'ニッケルとチタンのほぼ等比配合が生み出す奇跡の形状記憶・超弾性合金。宇宙機器から医療ステントまで活躍する未来金属です。',
+        colorTint: null,
+        tintStrength: 0,
+      };
+    }
+    if (ids.has('nickel') && ids.has('chromium')) {
+      return {
+        name: 'ニクロム耐熱合金',
+        en: 'Nichrome',
+        description: 'ニッケルとクロムの結合による高温耐酸化・電熱用合金。高温環境でも表面が劣化せず、冴えた銀光沢を保ちます。',
+        colorTint: null,
+        tintStrength: 0,
+      };
+    }
+    if (ids.has('iron') && ids.has('chromium')) {
+      return {
+        name: 'フェライト系ステンレス鋼',
+        en: 'Chromium Stainless Steel',
+        description: '鉄にクロムを溶かし込んで不動態皮膜を形成した錆びない鋼。鋭く硬質な鏡面シルバーの輝きを放ちます。',
+        colorTint: null,
+        tintStrength: 0,
+      };
+    }
+    if (ids.has('iron') && ids.has('manganese')) {
+      return {
+        name: '高マンガン鋼（ハッドフィールド鋼）',
+        en: 'Hadfield Manganese Steel',
+        description: '衝撃を受けるほど硬く強靭になる鉄道レール・戦車装甲グレードの鉄マンガン合金。重厚で引き締まった鋼色です。',
+        colorTint: null,
+        tintStrength: 0,
+      };
+    }
+    if (ids.has('iron') && ids.has('nickel')) {
+      const isInvar = map.nickel >= 0.30 && map.nickel <= 0.45;
+      return {
+        name: isInvar ? 'インバー合金（低熱膨張）' : 'ニッケル鋼',
+        en: isInvar ? 'Invar Alloy' : 'Nickel Steel',
+        description: isInvar
+          ? '温度が変わってもほとんど伸縮しない精密時計・望遠鏡用の鉄ニッケル合金。洗練された淡銀の質感です。'
+          : '鉄にニッケルを加えて靱性と耐食性を引き上げた構造用合金鋼。',
+        colorTint: null,
+        tintStrength: 0,
+      };
+    }
+    if (ids.has('iron') && ids.has('vanadium')) {
+      return {
+        name: 'バナジウム鋼',
+        en: 'Vanadium Steel',
+        description: '鉄にバナジウムを配合して結晶粒を微細化した高強度・高耐疲労の工具鋼。シャープなエッジとクールな鋼光沢が魅力です。',
+        colorTint: null,
+        tintStrength: 0,
+      };
+    }
+    if (ids.has('iron') && ids.has('molybdenum')) {
+      return {
+        name: 'モリブデン鋼',
+        en: 'Molybdenum Steel',
+        description: '高温強度と耐摩耗性を極限まで高めた特殊耐熱鋼。プラズマアーク炉による精錬で重厚なガンメタル調に仕上がります。',
+        colorTint: null,
+        tintStrength: 0,
+      };
+    }
+    if (ids.has('iron') && ids.has('cobalt')) {
+      return {
+        name: 'パーメンジュール磁性合金',
+        en: 'Permendur Alloy',
+        description: '鉄とコバルトが生み出す全合金中最高クラスの飽和磁束密度を誇る特殊電磁合金。青味を帯びた精悍な鋼銀色です。',
+        colorTint: null,
+        tintStrength: 0,
+      };
+    }
+    if (ids.has('cobalt') && ids.has('chromium')) {
+      return {
+        name: 'コバルトクロム耐熱合金',
+        en: 'Cobalt-Chromium Alloy',
+        description: 'タービンブレードや人工関節に採用される超高耐摩耗・生体適合スーパーアロイ。氷のように冷たく透き通る青銀の鏡面を放ちます。',
+        colorTint: null,
+        tintStrength: 0,
+      };
+    }
+    if (ids.has('zirconium') && ids.has('tin')) {
+      return {
+        name: 'ジルカロイ合金',
+        en: 'Zircaloy',
+        description: 'ジルコニウムに錫を添加した極限耐食・原子炉グレードの先端合金。澄んだ銀灰光沢と高い耐熱性を両立します。',
+        colorTint: null,
+        tintStrength: 0,
+      };
+    }
+    if (ids.has('zirconium') && ids.has('titanium')) {
+      return {
+        name: 'チタンジルコニウム生体合金',
+        en: 'Ti-Zr Bio-Alloy',
+        description: 'チタン族の二大希少金属を組み合わせた高強度・生体親和性合金。焼き入れ仕上げで極上の虹色干渉光沢を楽しめます。',
+        colorTint: null,
+        tintStrength: 0,
+      };
+    }
+    if (ids.has('tantalum') && ids.has('tungsten')) {
+      return {
+        name: 'タンタル・タングステン超耐熱合金',
+        en: 'Ta-W Refractory Alloy',
+        description: '3000°Cを超える二大超難融金属をプラズマアーク炉で融合させたロケット推進器級の究極合金。圧倒的な比重と青黒銀の威厳を放ちます。',
+        colorTint: null,
+        tintStrength: 0,
+      };
+    }
+    if (ids.has('molybdenum') && ids.has('tungsten')) {
+      return {
+        name: 'モリブデン・タングステン重合金',
+        en: 'Mo-W Refractory Alloy',
+        description: '高温炉心や航空宇宙ノズル向けの高融点リフラクトリー合金。引き締まった高密度の暗銀光沢が際立ちます。',
+        colorTint: null,
+        tintStrength: 0,
+      };
+    }
+    if (ids.has('silver') && ids.has('mercury')) {
+      return {
+        name: '銀アマルガム',
+        en: 'Silver Amalgam',
+        description: '銀と水銀が結びついた伝統のアマルガム合金。眩い白銀の鏡面光沢と高い比重を持ちます。',
+        colorTint: null,
+        tintStrength: 0,
+      };
+    }
+    if (ids.has('gold') && ids.has('mercury')) {
+      return {
+        name: '金アマルガム',
+        en: 'Gold Amalgam',
+        description: '奈良の大仏の鍍金（アマルガム法）にも用いられた歴史的な金水銀合金。柔らかなシャンパンゴールド調の艶を帯びます。',
+        colorTint: null,
+        tintStrength: 0,
+      };
+    }
+    if (ids.has('tin') && ids.has('mercury')) {
+      return {
+        name: '錫アマルガム（古鏡合金）',
+        en: 'Tin Amalgam Mirror',
+        description: 'かつて高級ヴェネチアングラスの鏡面裏打ちに使われた錫と水銀の合金。極めて滑らかな鏡面反射を放ちます。',
+        colorTint: null,
+        tintStrength: 0,
       };
     }
     if (ids.has('gold') && ids.has('copper')) {
@@ -581,6 +1381,69 @@ function matchFamousAlloy(components) {
   }
 
   // 3元以上の有名系譜
+  if (ids.has('iron') && ids.has('chromium') && ids.has('nickel')) {
+    return {
+      name: 'ステンレス鋼（SUS304系）',
+      en: 'Austenitic Stainless Steel',
+      description: '鉄・クロム・ニッケルが織りなす現代文明の最高峰耐食合金。永遠に錆びない透き通るような銀の鏡面を誇ります。',
+      colorTint: { base: [188, 198, 210], highlight: [252, 255, 255], shadow: [76, 84, 96], rim: [216, 226, 238] },
+      tintStrength: 0.55,
+    };
+  }
+  if (ids.has('iron') && ids.has('chromium') && ids.has('molybdenum')) {
+    return {
+      name: 'クロムモリブデン鋼（クロモリ）',
+      en: 'Chromoly Steel',
+      description: 'スポーツ自転車フレームや航空機構造で名高い軽量・高剛性のクロモリ鋼。引き締まった美しい鋼銀光沢が特徴です。',
+      colorTint: null,
+      tintStrength: 0,
+    };
+  }
+  if (ids.has('iron') && ids.has('chromium') && ids.has('vanadium')) {
+    return {
+      name: 'クロムバナジウム鋼',
+      en: 'Chrome-Vanadium Steel',
+      description: '最高級レンチや精密工具に用いられる強靭なクロバナ鋼。耐摩耗性と鋭い金属光沢を兼ね備えます。',
+      colorTint: null,
+      tintStrength: 0,
+    };
+  }
+  if (ids.has('cobalt') && ids.has('chromium') && ids.has('molybdenum')) {
+    return {
+      name: 'バイタリウム（コバルトクロム超合金）',
+      en: 'Vitallium Superalloy',
+      description: 'ジェットエンジンや医療インプラントを支えるコバルト・クロム・モリブデンの耐熱耐食スーパーアロイ。凛とした青銀の輝きです。',
+      colorTint: null,
+      tintStrength: 0,
+    };
+  }
+  if (ids.has('titanium') && ids.has('aluminum') && ids.has('vanadium')) {
+    return {
+      name: 'Ti-6Al-4V（航空宇宙チタン合金）',
+      en: 'Ti-6Al-4V Aerospace Alloy',
+      description: '旅客機やロケットの主構造に使われる最強の実用チタン合金。圧倒的な比強度と焼き入れ時の鮮やかな虹色干渉が魅力です。',
+      colorTint: null,
+      tintStrength: 0,
+    };
+  }
+  if (ids.has('nickel') && ids.has('chromium') && (ids.has('molybdenum') || ids.has('cobalt'))) {
+    return {
+      name: 'インコネル／ハステロイ系超合金',
+      en: 'Ni-Cr Superalloy',
+      description: 'ロケット燃焼室や極限化学プラントに耐えるニッケル基超耐熱耐食スーパーアロイ。',
+      colorTint: null,
+      tintStrength: 0,
+    };
+  }
+  if (ids.has('copper') && ids.has('nickel') && ids.has('zinc')) {
+    return {
+      name: '洋銀（ジャーマンシルバー）',
+      en: 'Nickel Silver',
+      description: '銀を含まずとも純銀のように優雅に輝く銅・ニッケル・亜鉛の伝統装飾合金。フルートや高級カトラリーにも使われます。',
+      colorTint: { base: [204, 206, 200], highlight: [252, 254, 248], shadow: [92, 94, 88], rim: [228, 230, 224] },
+      tintStrength: 0.60,
+    };
+  }
   if (ids.has('gold') && ids.has('silver') && ids.has('copper')) {
     return {
       name: 'カラーゴールド三元合金',
@@ -599,11 +1462,20 @@ function matchFamousAlloy(components) {
       tintStrength: 0,
     };
   }
-  if (ids.has('tungsten') && (ids.has('iron') || ids.has('copper') || ids.has('titanium'))) {
+  if (ids.has('mercury')) {
     return {
-      name: 'タングステン多元重合金',
-      en: 'Tungsten Heavy Multi-Alloy',
-      description: 'タングステンを中核に複数金属を統合した特注の超耐熱・高密度重合金。プラズマアーク炉でしか生み出せない希少メダルです。',
+      name: '多元アマルガム合金',
+      en: 'Multi-Metal Amalgam',
+      description: '水銀が他金属と溶け合った特殊なアマルガム合金。滑らかな鏡面肌と独特の重量感を生み出します。',
+      colorTint: null,
+      tintStrength: 0,
+    };
+  }
+  if (ids.has('tungsten') || ids.has('tantalum') || ids.has('molybdenum')) {
+    return {
+      name: 'リフラクトリー超耐熱多元合金',
+      en: 'Refractory Superalloy',
+      description: '高融点希少金属を中核に複数金属を統合した特注の超耐熱・高密度重合金。プラズマアーク炉でしか生み出せない希少メダルです。',
       colorTint: null,
       tintStrength: 0,
     };
@@ -655,6 +1527,8 @@ export function buildMaterialFromRecipe(recipe) {
     return {
       ...m,
       isAlloy: false,
+      isCryogenic: Boolean(m.isCryogenic),
+      minDisplayTemp: m.minDisplayTemp ?? 25,
       recipe: [{ id: m.id, ratio: 100 }],
       components,
       solidusTemp: m.meltingPoint,
@@ -667,20 +1541,39 @@ export function buildMaterialFromRecipe(recipe) {
   const maxMP = Math.max(...components.map((c) => c.metal.meltingPoint));
   const minMP = Math.min(...components.map((c) => c.metal.meltingPoint));
 
-  // 液相線温度: 混合による共晶融点降下（最大-6%）と、高融点金属の完全溶融負荷のバランス
-  const hasTungsten = components.some((c) => c.id === 'tungsten');
-  const liquidusRaw = hasTungsten
-    ? weightedMP * 0.72 + maxMP * 0.28
-    : weightedMP * 0.94 + maxMP * 0.04;
-  const meltingPoint = Math.round(Math.max(minMP + 15, liquidusRaw));
+  // 液相線温度: 混合による共晶融点降下と、超高融点金属の完全溶融負荷のバランス
+  const liquidusRaw =
+    maxMP >= 2500
+      ? weightedMP * 0.72 + maxMP * 0.28
+      : maxMP >= 1850
+      ? weightedMP * 0.85 + maxMP * 0.15
+      : weightedMP * 0.94 + maxMP * 0.04;
+  const meltingPoint = Math.round(Math.max(minMP + 10, liquidusRaw));
   const solidusTemp = Math.round(minMP * 0.65 + weightedMP * 0.35);
 
-  const span = meltingPoint > 2200 ? 140 : meltingPoint > 1200 ? 85 : 65;
-  const optimalMin = Math.round(meltingPoint + (meltingPoint > 2200 ? 60 : 45));
-  const optimalMax = Math.round(optimalMin + span);
-  const overheatTemp = Math.round(optimalMax + (meltingPoint > 2200 ? 130 : 125));
-  const isUltraHighTemp = overheatTemp > 1900;
-  const maxFurnaceTemp = isUltraHighTemp ? 3900 : 1950;
+  const isCryogenic = meltingPoint <= 35;
+  let optimalMin;
+  let optimalMax;
+  let overheatTemp;
+  let isUltraHighTemp = false;
+  let maxFurnaceTemp = 1950;
+  let minDisplayTemp = 25;
+
+  if (isCryogenic) {
+    optimalMin = Math.round(meltingPoint + 20);
+    optimalMax = Math.round(optimalMin + 45);
+    overheatTemp = Math.round(Math.max(120, optimalMax + 80));
+    maxFurnaceTemp = 400;
+    minDisplayTemp = -200;
+  } else {
+    const span = meltingPoint > 2200 ? 140 : meltingPoint > 1200 ? 85 : 65;
+    optimalMin = Math.round(meltingPoint + (meltingPoint > 2200 ? 60 : meltingPoint < 350 ? 30 : 45));
+    optimalMax = Math.round(optimalMin + span);
+    overheatTemp = Math.round(optimalMax + (meltingPoint > 2200 ? 130 : 125));
+    isUltraHighTemp = overheatTemp > 1900;
+    maxFurnaceTemp = isUltraHighTemp ? 3900 : 1950;
+    minDisplayTemp = 25;
+  }
 
   const density = components.reduce((s, c) => s + c.metal.density * c.fraction, 0);
   const latentHeatSec =
@@ -742,7 +1635,9 @@ export function buildMaterialFromRecipe(recipe) {
   const formulaText = components.map((c) => `${c.metal.symbol} ${c.percent}%`).join(' + ');
   const defaultName = `${components.map((c) => c.metal.name).join('・')}合金`;
 
-  const difficulty = isUltraHighTemp
+  const difficulty = isCryogenic
+    ? '特殊'
+    : isUltraHighTemp
     ? '極級'
     : meltingPoint >= 1550
     ? '特級'
@@ -768,6 +1663,8 @@ export function buildMaterialFromRecipe(recipe) {
     heatGainMult,
     coolingRate,
     maxFurnaceTemp,
+    minDisplayTemp,
+    isCryogenic,
     isUltraHighTemp,
     requiresShield,
     difficulty,

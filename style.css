@@ -449,6 +449,27 @@ body {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 7px;
+  max-height: 292px;
+  overflow-y: auto;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
+}
+
+.metal-grid::-webkit-scrollbar,
+.alloy-preset-row::-webkit-scrollbar {
+  width: 6px;
+}
+
+.metal-grid::-webkit-scrollbar-track,
+.alloy-preset-row::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.metal-grid::-webkit-scrollbar-thumb,
+.alloy-preset-row::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.32);
+  border-radius: 999px;
 }
 
 .metal-card {
@@ -527,6 +548,11 @@ body {
   display: flex;
   flex-wrap: wrap;
   gap: 5px;
+  max-height: 82px;
+  overflow-y: auto;
+  padding-right: 3px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
 }
 
 .preset-chip {
@@ -641,6 +667,15 @@ body {
   border-radius: 4px;
   background: rgba(56, 189, 248, 0.2);
   color: #7dd3fc;
+}
+
+.cryo-tag {
+  font-size: 0.67rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: rgba(186, 230, 253, 0.2);
+  color: #bae6fd;
 }
 
 .ingot-badge {

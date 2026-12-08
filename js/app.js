@@ -4,6 +4,7 @@ import {
   ALLOY_PRESETS,
   buildMaterialFromRecipe,
   getMedalWeightGrams,
+  getDemoldTemp,
 } from './metals.js';
 import { audio } from './audio.js';
 import { FoundryStage } from './furnaceCanvas.js';
@@ -56,6 +57,10 @@ const state = {
 let collection = [];
 let toastTimer = null;
 
+function getMinTemp() {
+  return state.metal.minDisplayTemp ?? AMBIENT_TEMP;
+}
+
 function getMaxTemp() {
   return state.metal.maxFurnaceTemp || 1950;
 }
@@ -104,6 +109,7 @@ const el = {
   detailDiff: document.getElementById('detail-diff'),
   detailFormula: document.getElementById('detail-formula'),
   detailPlasma: document.getElementById('detail-plasma'),
+  detailCryo: document.getElementById('detail-cryo'),
   detailDesc: document.getElementById('detail-desc'),
   specMpLabel: document.getElementById('spec-mp-label'),
   specMp: document.getElementById('spec-mp'),
@@ -136,8 +142,15 @@ const el = {
   btnToCool: document.getElementById('btn-to-cool'),
 
   // Step 4
+  coolDesc: document.getElementById('cool-desc'),
   btnCoolAir: document.getElementById('btn-cool-air'),
   btnCoolQuench: document.getElementById('btn-cool-quench'),
+  coolAirIcon: document.getElementById('cool-air-icon'),
+  coolAirTitle: document.getElementById('cool-air-title'),
+  coolAirDesc: document.getElementById('cool-air-desc'),
+  coolQuenchIcon: document.getElementById('cool-quench-icon'),
+  coolQuenchTitle: document.getElementById('cool-quench-title'),
+  coolQuenchDesc: document.getElementById('cool-quench-desc'),
   solidPercent: document.getElementById('solid-percent'),
   solidBar: document.getElementById('solid-bar'),
   coolTempText: document.getElementById('cool-temp-text'),
@@ -273,13 +286,24 @@ function setSelectMode(mode) {
     // 合金モードへ切替時、現在選択中の金属と相性の良いパートナーを自動追加
     const primary = state.recipe[0]?.id || 'copper';
     const pairMap = {
-      copper: ['zinc', 30],
+      mercury: ['silver', 50],
+      tin: ['copper', 88],
+      lead: ['tin', 63],
+      copper: ['tin', 12],
       zinc: ['copper', 70],
       gold: ['copper', 25],
       silver: ['copper', 8],
-      iron: ['tungsten', 20],
-      tungsten: ['iron', 75],
+      manganese: ['iron', 85],
+      nickel: ['copper', 75],
+      cobalt: ['chromium', 30],
+      iron: ['chromium', 18],
       titanium: ['aluminum', 40],
+      zirconium: ['titanium', 50],
+      chromium: ['iron', 80],
+      vanadium: ['iron', 85],
+      molybdenum: ['iron', 85],
+      tantalum: ['tungsten', 30],
+      tungsten: ['iron', 75],
       aluminum: ['titanium', 60],
     };
     const [partnerId, partnerPct] = pairMap[primary] || ['copper', 30];
@@ -300,7 +324,7 @@ function syncSelectModeUI() {
   el.alloyPanel.classList.toggle('hidden', !isAlloy);
   el.selectDesc.textContent = isAlloy
     ? '複数の金属（2〜4種）をクリックで追加し、配合比率スライダーで自由に合金メダルを調合できます。'
-    : '8種類の金属から選び、溶鉱炉の坩堝へ投入します。タングステン（3422°C）選択時はプラズマアーク超高温炉が自動稼働します。';
+    : `${METALS.length}種類の金属から選び、坩堝へ投入します。超高温金属はプラズマアーク炉、水銀（-39°C）は液体窒素クライオ冷凍が自動稼働します。`;
 }
 
 function renderRecipeList() {
@@ -388,6 +412,9 @@ function syncMaterialFromRecipe(skipRebuildSliders = false) {
   el.detailFormula.classList.toggle('hidden', !m.isAlloy);
   el.detailFormula.textContent = m.formulaText;
   el.detailPlasma.classList.toggle('hidden', !m.isUltraHighTemp);
+  if (el.detailCryo) {
+    el.detailCryo.classList.toggle('hidden', !m.isCryogenic);
+  }
   el.detailDesc.textContent = m.description;
   el.specMpLabel.textContent = m.isAlloy ? '完全融解点（液相線）' : '融点';
   el.specMp.textContent = `${m.meltingPoint}°C`;
@@ -397,6 +424,8 @@ function syncMaterialFromRecipe(skipRebuildSliders = false) {
 
   el.btnCharge.textContent = m.isAlloy
     ? `🔥 ${m.components.length}種の金属を坩堝に投入して合金鋳造へ`
+    : m.meltingPoint <= AMBIENT_TEMP
+    ? `💧 液体${m.name}を坩堝へ注ぎ込んで鋳造へ`
     : `🔥 ${m.name}インゴットを坩堝に投入して溶鉱炉へ`;
 
   updatePyrometerZones();
@@ -404,8 +433,9 @@ function syncMaterialFromRecipe(skipRebuildSliders = false) {
 
 function updatePyrometerZones() {
   const m = state.metal;
+  const minT = getMinTemp();
   const maxT = getMaxTemp();
-  const toPct = (t) => Math.max(0, Math.min(100, ((t - AMBIENT_TEMP) / (maxT - AMBIENT_TEMP)) * 100));
+  const toPct = (t) => Math.max(0, Math.min(100, ((t - minT) / (maxT - minT)) * 100));
 
   el.teleDot.style.background = m.badgeColor;
   el.teleName.textContent = m.isAlloy ? `${m.name} (${m.formulaText})` : `${m.name} (${m.symbol})`;
@@ -424,8 +454,10 @@ function updatePyrometerZones() {
   el.pyroOverheat.style.left = `${overLeft}%`;
   el.pyroOverheat.style.width = `${Math.max(2, 100 - overLeft)}%`;
 
-  // 温度目盛りを炉レンジ（1950°C vs 3900°C）に合わせて切替
-  const ticks = maxT > 2500
+  // 温度目盛りを炉レンジ（クライオ / 通常1950°C / プラズマ3900°C）に合わせて切替
+  const ticks = m.isCryogenic
+    ? ['-200°C', '-50°C', '100°C', '250°C', '400°C']
+    : maxT > 2500
     ? ['25°C', '1000°C', '2000°C', '3000°C', '3900°C']
     : ['25°C', '500°C', '1000°C', '1500°C', '1950°C'];
   el.pyroScale.innerHTML = ticks.map((t) => `<span>${t}</span>`).join('');
@@ -453,10 +485,11 @@ function setStage(nextStage) {
   if (nextStage === 'furnace') {
     el.tiWarning.classList.toggle('hidden', !state.metal.requiresShield);
     if (state.metal.requiresShield) {
-      const hasW = state.metal.components?.some((c) => c.id === 'tungsten');
-      const hasTi = state.metal.components?.some((c) => c.id === 'titanium');
-      const names = [hasTi ? 'チタン' : '', hasW ? 'タングステン' : ''].filter(Boolean).join('・');
-      el.shieldWarningText.textContent = `${names}を含むため高温酸化リスクがあります。下の「Ar不活性ガスシールド」をONにして融解してください。`;
+      const shieldNames = (state.metal.components || [])
+        .filter((c) => c.metal.requiresShield)
+        .map((c) => c.metal.name)
+        .join('・');
+      el.shieldWarningText.textContent = `${shieldNames || state.metal.name}を含むため高温酸化リスクがあります。下の「Ar不活性ガスシールド」をONにして融解してください。`;
     }
     el.btnToPour.disabled = state.meltProgress < 1;
   } else if (nextStage === 'pour') {
@@ -474,13 +507,36 @@ function setStage(nextStage) {
     showToast('坩堝をゆっくり傾けて金型に注湯してください');
   } else if (nextStage === 'cool') {
     audio.updatePourLoop(false, 0);
-    state.coolStartTemp = Math.max(state.tempC, state.metal.meltingPoint + 40);
+    const demoldTemp = getDemoldTemp(state.metal);
+    const isCryo = Boolean(state.metal.isCryogenic);
+    state.coolStartTemp = isCryo
+      ? Math.max(state.tempC, AMBIENT_TEMP)
+      : Math.max(state.tempC, state.metal.meltingPoint + 40);
     state.solidProgress = state.tempC < state.metal.meltingPoint ? 1 : 0;
     state.coolingMode = 'air';
     el.btnCoolAir.classList.add('active');
     el.btnCoolQuench.classList.remove('active');
     el.btnDemold.disabled = true;
-    showToast('金型内で冷却・硬化中です（水冷クエンチで急冷も可能）');
+
+    if (isCryo) {
+      el.coolDesc.textContent = `凝固点(${state.metal.meltingPoint}°C)を下回ると極低温凍結が始まります。${demoldTemp}°C以下まで冷凍すると安全に脱型できます。`;
+      el.coolAirIcon.textContent = '🧊';
+      el.coolAirTitle.textContent = 'ドライアイス冷却 (-78°C)';
+      el.coolAirDesc.textContent = '歪みの少ない安定した極低温結晶に凍結';
+      el.coolQuenchIcon.textContent = '❄️';
+      el.coolQuenchTitle.textContent = '液体窒素クライオ (-196°C)';
+      el.coolQuenchDesc.textContent = '冷気ミストとともに一気に超低温凍結';
+      showToast('🧊 クライオ冷却室へ移動！ドライアイスまたは液体窒素で凍結させてください');
+    } else {
+      el.coolDesc.textContent = `溶湯が凝固点を下回ると結晶化・硬化が始まります。${demoldTemp}°C以下まで冷却すると安全に脱型できます。`;
+      el.coolAirIcon.textContent = '🌬️';
+      el.coolAirTitle.textContent = '自然空冷（徐冷）';
+      el.coolAirDesc.textContent = '歪みが少なく安定した結晶組織に硬化';
+      el.coolQuenchIcon.textContent = '💧';
+      el.coolQuenchTitle.textContent = '水冷クエンチ（急冷）';
+      el.coolQuenchDesc.textContent = '激しい蒸気とともに一気に硬化・高硬度化';
+      showToast('金型内で冷却・硬化中です（水冷クエンチで急冷も可能）');
+    }
   } else if (nextStage === 'inspect') {
     audio.stopLoops();
     stage.resetDemold();
@@ -579,10 +635,15 @@ function stepSimulation(dt) {
     el.btnToPour.disabled = !canPour;
 
     if (state.tempC >= m.overheatTemp) {
-      el.furnaceStatus.textContent = `⚠️ 過熱警告 (${Math.round(state.tempC)}°C)！火力を下げて適正温度帯(${m.optimalMin}–${m.optimalMax}°C)に戻してください。`;
+      el.furnaceStatus.textContent = m.isCryogenic
+        ? `⚠️ 蒸気発生警告 (${Math.round(state.tempC)}°C)！火力を0%に下げて常温(${m.optimalMin}–${m.optimalMax}°C)に戻してください。`
+        : `⚠️ 過熱警告 (${Math.round(state.tempC)}°C)！火力を下げて適正温度帯(${m.optimalMin}–${m.optimalMax}°C)に戻してください。`;
       el.furnaceStatus.style.color = '#f87171';
     } else if (canPour && state.tempC >= m.optimalMin && state.tempC <= m.optimalMax) {
-      el.furnaceStatus.textContent = `✅ 完全融解・理想的な注湯温度です！今すぐ金型へ注げます。`;
+      el.furnaceStatus.textContent =
+        m.meltingPoint <= AMBIENT_TEMP
+          ? `✅ 常温で完全液化済み！加熱不要のまま今すぐ金型へ注げます。`
+          : `✅ 完全融解・理想的な注湯温度です！今すぐ金型へ注げます。`;
       el.furnaceStatus.style.color = '#4ade80';
     } else if (canPour) {
       el.furnaceStatus.textContent = `🔶 融解完了！可能であれば ${m.optimalMin}–${m.optimalMax}°C に整えてから注ぐと最高品質になります。`;
@@ -609,10 +670,11 @@ function stepSimulation(dt) {
 
     el.tiltValue.textContent = `${Math.round(state.pourTilt * 68)}°`;
 
-    // 放熱（超高温金属は少し多めに放熱）
-    if (state.moldFill < 1) {
+    // 放熱（常温以下には下がらない。超高温金属は少し多めに放熱）
+    if (state.moldFill < 1 && state.tempC > AMBIENT_TEMP) {
       const dropRate = maxT > 2500 ? 9.5 : 5.2;
-      state.tempC = Math.max(m.meltingPoint - 40, state.tempC - dt * dropRate);
+      const minPourTemp = m.isCryogenic ? AMBIENT_TEMP : Math.max(AMBIENT_TEMP, m.meltingPoint - 40);
+      state.tempC = Math.max(minPourTemp, state.tempC - dt * dropRate);
     }
 
     if (state.pourTilt > 0.20 && state.moldFill < 1) {
@@ -649,16 +711,21 @@ function stepSimulation(dt) {
     el.pourStabilityVal.textContent = `${Math.round(state.pourStability)}%`;
   } else if (state.stage === 'cool') {
     const isQuench = state.coolingMode === 'quench';
+    const isCryo = Boolean(m.isCryogenic);
+    const targetFloor = isCryo ? (isQuench ? -196 : -78) : AMBIENT_TEMP;
+    const demoldTemp = getDemoldTemp(m);
     const highTempBoost = maxT > 2500 ? 1.35 : 1.0;
     const baseCool = (isQuench ? 0.65 : 0.22) * m.coolingRate * highTempBoost;
 
     if (state.tempC <= m.meltingPoint + 15 && state.solidProgress < 1) {
       const solidSpeed = (isQuench ? 0.85 : 0.36) * m.coolingRate;
       state.solidProgress = Math.min(1, state.solidProgress + solidSpeed * dt);
-      state.tempC = Math.max(m.meltingPoint - 32, state.tempC - (state.tempC - AMBIENT_TEMP) * baseCool * 0.16 * dt);
+      const freezeDrop = (state.tempC - targetFloor) * baseCool * (isCryo ? 0.22 : 0.16) * dt;
+      state.tempC = Math.max(Math.max(targetFloor, m.meltingPoint - 32), state.tempC - freezeDrop);
     } else {
-      const delta = (state.tempC - AMBIENT_TEMP) * baseCool * dt + (isQuench ? 48 : 16) * dt;
-      state.tempC = Math.max(AMBIENT_TEMP, state.tempC - delta);
+      const linearStep = isCryo ? (isQuench ? 36 : 14) : isQuench ? 48 : 16;
+      const delta = (state.tempC - targetFloor) * baseCool * dt + linearStep * dt;
+      state.tempC = Math.max(targetFloor, state.tempC - delta);
     }
 
     const solidPct = Math.round(state.solidProgress * 100);
@@ -666,16 +733,21 @@ function stepSimulation(dt) {
     el.solidBar.style.width = `${solidPct}%`;
     el.coolTempText.textContent = `${Math.round(state.tempC)}°C`;
 
+    const coolTargetDisplay = isCryo ? demoldTemp : demoldTemp - 10;
     const coolProgress = Math.max(
       0,
-      Math.min(1, (state.coolStartTemp - state.tempC) / Math.max(1, state.coolStartTemp - 75))
+      Math.min(1, (state.coolStartTemp - state.tempC) / Math.max(1, state.coolStartTemp - coolTargetDisplay))
     );
     el.coolBar.style.width = `${Math.round(coolProgress * 100)}%`;
 
-    const readyToDemold = state.solidProgress >= 1 && state.tempC <= 85;
+    const readyToDemold = state.solidProgress >= 1 && state.tempC <= demoldTemp;
     if (readyToDemold && el.btnDemold.disabled) {
       el.btnDemold.disabled = false;
-      showToast('🎉 硬化完了！金型を開いてメダルを取り出せます');
+      showToast(
+        isCryo
+          ? '❄️ 極低温凍結完了！金型を開いて凍結メダルを取り出せます'
+          : '🎉 硬化完了！金型を開いてメダルを取り出せます'
+      );
     }
   }
 
@@ -684,31 +756,33 @@ function stepSimulation(dt) {
 
 function updateTelemetryUI() {
   const m = state.metal;
+  const minT = getMinTemp();
   const maxT = getMaxTemp();
-  const pct = Math.max(0, Math.min(100, ((state.tempC - AMBIENT_TEMP) / (maxT - AMBIENT_TEMP)) * 100));
+  const demoldTemp = getDemoldTemp(m);
+  const pct = Math.max(0, Math.min(100, ((state.tempC - minT) / (maxT - minT)) * 100));
   el.teleTemp.textContent = `${Math.round(state.tempC)}°C`;
   el.pyroFill.style.width = `${pct}%`;
   el.pyroNeedle.style.left = `${pct}%`;
 
   el.telePhase.className = 'phase-badge';
   if (state.stage === 'inspect') {
-    el.telePhase.textContent = '完成・硬化済';
+    el.telePhase.textContent = m.isCryogenic ? '完成・極低温凍結' : '完成・硬化済';
     el.telePhase.classList.add('optimal');
   } else if (state.stage === 'cool') {
-    if (state.tempC <= 85 && state.solidProgress >= 1) {
-      el.telePhase.textContent = '硬化完了';
+    if (state.tempC <= demoldTemp && state.solidProgress >= 1) {
+      el.telePhase.textContent = m.isCryogenic ? '凍結完了' : '硬化完了';
       el.telePhase.classList.add('optimal');
     } else if (state.solidProgress < 1 && state.tempC <= m.meltingPoint + 18) {
-      el.telePhase.textContent = '凝固・結晶化中';
+      el.telePhase.textContent = m.isCryogenic ? '凍結・結晶化中' : '凝固・結晶化中';
       el.telePhase.classList.add('melting');
     } else {
-      el.telePhase.textContent = '冷却中';
+      el.telePhase.textContent = m.isCryogenic ? 'クライオ冷却中' : '冷却中';
     }
   } else if (state.tempC >= m.overheatTemp) {
-    el.telePhase.textContent = '過熱注意';
+    el.telePhase.textContent = m.isCryogenic ? '蒸気警告' : '過熱注意';
     el.telePhase.classList.add('danger');
   } else if (state.meltProgress >= 1 && state.tempC >= m.optimalMin && state.tempC <= m.optimalMax) {
-    el.telePhase.textContent = '融解完了・適温';
+    el.telePhase.textContent = m.meltingPoint <= AMBIENT_TEMP ? '常温液体・適温' : '融解完了・適温';
     el.telePhase.classList.add('optimal');
   } else if (state.meltProgress >= 1) {
     el.telePhase.textContent = '液体（溶湯）';
@@ -720,7 +794,12 @@ function updateTelemetryUI() {
     el.telePhase.textContent = '固液共存（部分融解）';
     el.telePhase.classList.add('melting');
   } else {
-    el.telePhase.textContent = state.ingotsCharged ? '固体（加熱中）' : '固体（待機）';
+    el.telePhase.textContent =
+      m.meltingPoint <= AMBIENT_TEMP
+        ? '液体（待機）'
+        : state.ingotsCharged
+        ? '固体（加熱中）'
+        : '固体（待機）';
   }
 }
 
@@ -790,7 +869,14 @@ function renderResultSummary() {
 
   el.scoreTemp.textContent = `${d.temp} / 45 pt (平均 ${d.avgPourTemp}°C)`;
   el.scoreFlow.textContent = `${d.flow} / 35 pt`;
-  el.scoreProcess.textContent = `${d.process} / 20 pt (${state.coolingMode === 'quench' ? '水冷急冷' : '自然空冷'})`;
+  const coolLabel = m.isCryogenic
+    ? state.coolingMode === 'quench'
+      ? '液体窒素急冷'
+      : 'ドライアイス冷却'
+    : state.coolingMode === 'quench'
+    ? '水冷急冷'
+    : '自然空冷';
+  el.scoreProcess.textContent = `${d.process} / 20 pt (${coolLabel})`;
 }
 
 function updateFinishButtons() {
@@ -904,7 +990,7 @@ function renderGallery() {
       };
       state.coolingMode = item.coolingMode || 'air';
       state.currentGalleryId = item.id;
-      state.tempC = AMBIENT_TEMP;
+      state.tempC = mat.isCryogenic ? getDemoldTemp(mat) : AMBIENT_TEMP;
       updatePyrometerZones();
       renderResultSummary();
       setStage('inspect');
@@ -955,15 +1041,20 @@ function bindEvents() {
   el.btnCharge.addEventListener('click', () => {
     state.ingotsCharged = true;
     state.tempC = AMBIENT_TEMP;
-    state.meltProgress = 0;
+    const isAlreadyLiquid = state.metal.meltingPoint <= AMBIENT_TEMP;
+    state.meltProgress = isAlreadyLiquid ? 1 : 0;
     state.overheatPenalty = 0;
     state.oxidationPenalty = 0;
     stage.triggerIngotDrop();
     const pitch = state.metal.density < 5 ? 1.28 : state.metal.density > 12 ? 0.78 : 1.0;
     audio.playIngotDrop(pitch);
     setStage('furnace');
-    const modeNote = state.metal.isUltraHighTemp ? '（プラズマアーク超高温炉モード起動！）' : '';
-    showToast(`${state.metal.name}を坩堝に投入！バーナーに点火してください${modeNote}`);
+    if (isAlreadyLiquid) {
+      showToast(`💧 ${state.metal.name}は常温(${AMBIENT_TEMP}°C)で既に液体です！加熱せずそのまま金型へ注湯できます`, 3400);
+    } else {
+      const modeNote = state.metal.isUltraHighTemp ? '（プラズマアーク超高温炉モード起動！）' : '';
+      showToast(`${state.metal.name}を坩堝に投入！バーナーに点火してください${modeNote}`);
+    }
   });
 
   // STEP 2: バーナー操作
@@ -1058,10 +1149,15 @@ function bindEvents() {
   });
 
   el.btnCoolQuench.addEventListener('click', () => {
-    if (state.coolingMode !== 'quench' && state.tempC > 140) {
+    const isCryo = Boolean(state.metal.isCryogenic);
+    if (state.coolingMode !== 'quench' && (isCryo ? state.tempC > -140 : state.tempC > 140)) {
       audio.playQuenchHiss();
       stage.triggerQuenchBurst();
-      showToast('💨 ジュワァー！！水冷クエンチで急冷硬化中！');
+      showToast(
+        isCryo
+          ? '❄️ シューーッ！！液体窒素クライオ(-196°C)で一気に凍結中！'
+          : '💨 ジュワァー！！水冷クエンチで急冷硬化中！'
+      );
     } else {
       audio.playSwitchClick();
     }
